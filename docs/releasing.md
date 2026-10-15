@@ -41,7 +41,7 @@ visibility). Self-hosters then update with `installers/server/update-server.sh`
 
 1. Create the GitHub repository and push. Then update the updater endpoint in
    `apps/desktop/src-tauri/tauri.conf.json` — it currently points at the
-   placeholder `your-github-user/vault-finance`; set your real `owner/repo`.
+   placeholder `your-name/vault-finance`; set your real `owner/repo`.
 2. Add the updater signing key as Actions secrets
    (Settings → Secrets and variables → Actions):
    - `TAURI_SIGNING_PRIVATE_KEY` — contents of `~/.tauri/vault-finance.key`
