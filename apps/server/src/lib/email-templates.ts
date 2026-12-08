@@ -132,23 +132,34 @@ export function updateAvailable(input: {
 const REACH_NOTE = (inviterName: string) =>
   `This link opens a private server. If it won't load, connect to the same home Wi-Fi or private network (VPN) as ${inviterName} and try again. Your browser may show a security warning because the server uses its own certificate; ask ${inviterName} if you're unsure.`;
 
+const CODE_NOTE =
+  "Keep the connection code to yourself: it lets a device join this household's private network. On a phone, install the NetBird app first; the Vault Finance app walks you through it.";
+
 export function memberInvite(input: {
   inviterName: string;
   inviteUrl: string;
   expiresAt: Date;
   /** The release to download: the server's own version, which the app must match. */
   version: string;
+  /** Connection code for the app's Connect screen (connectCode.ts). */
+  connectCode?: string | null;
 }): Body {
   const expires = input.expiresAt.toUTCString();
+  const code = input.connectCode ?? null;
   const serverAddress = new URL(input.inviteUrl).origin;
   const downloads = appDownloads(input.version);
   const lines = [
     `${input.inviterName} invited you to join their ${BRAND} household.`,
     `1. Install the app for your computer:\n${downloads.map((d) => `${d.label}: ${d.url}`).join("\n")}\n(All downloads: ${RELEASES_PAGE_URL})`,
     `2. Open this link to set your password and finish creating your account:\n${input.inviteUrl}\nThe link expires ${expires}.`,
-    `3. Open ${BRAND}, connect to ${serverAddress}, and sign in.`,
-    REACH_NOTE(input.inviterName),
+    code
+      ? `3. Open ${BRAND} and paste this connection code into the server address box. The app sets up the secure connection to ${input.inviterName}'s server for you (approve the one administrator prompt), then you can sign in:\n${code}`
+      : `3. Open ${BRAND}, connect to ${serverAddress}, and sign in.`,
+    ...(code ? [CODE_NOTE] : [REACH_NOTE(input.inviterName)]),
   ];
+  const step2 = code
+    ? `<strong>2.</strong> Do step 3 first: the invitation link only opens once the app has connected you. Then use the button below to set your password and finish creating your account. The link expires ${escapeHtml(expires)}.`
+    : `<strong>2.</strong> Use the button below to set your password and finish creating your account. The link expires ${escapeHtml(expires)}.`;
   const downloadHtml = downloads
     .map((d) => `<a href="${escapeAttr(d.url)}" style="color:#7c5cff">${escapeHtml(d.label)}</a>`)
     .join(" · ");
@@ -160,9 +171,11 @@ export function memberInvite(input: {
       [
         `<strong>${escapeHtml(input.inviterName)}</strong> invited you to join their household.`,
         `<strong>1. Install the app:</strong> ${downloadHtml} (<a href="${escapeAttr(RELEASES_PAGE_URL)}" style="color:#7c5cff">all downloads</a>)`,
-        `<strong>2.</strong> Use the button below to set your password and finish creating your account. The link expires ${escapeHtml(expires)}.`,
-        `<strong>3.</strong> Open ${BRAND}, connect to <code>${escapeHtml(serverAddress)}</code>, and sign in.`,
-        escapeHtml(REACH_NOTE(input.inviterName)),
+        step2,
+        code
+          ? `<strong>3.</strong> Open ${BRAND} and paste this connection code into the server address box. The app sets up the secure connection for you (approve the one administrator prompt), then you can sign in:<br><code style="word-break:break-all">${escapeHtml(code)}</code>`
+          : `<strong>3.</strong> Open ${BRAND}, connect to <code>${escapeHtml(serverAddress)}</code>, and sign in.`,
+        escapeHtml(code ? CODE_NOTE : REACH_NOTE(input.inviterName)),
       ],
       { label: "Accept the invitation", url: input.inviteUrl },
     ),

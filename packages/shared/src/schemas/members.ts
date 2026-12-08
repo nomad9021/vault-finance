@@ -47,6 +47,12 @@ export const InviteMemberResponse = z.object({
   sentFrom: z.string().nullable().default(null),
   /** Why it wasn't emailed, in words to show the owner. */
   emailProblem: z.string().nullable().default(null),
+  /**
+   * One code the invited person pastes into the app's Connect screen
+   * (connectCode.ts): server address, plus NetBird details when the server
+   * offers them. Null when the server has no shareable address.
+   */
+  connectCode: z.string().nullable().default(null),
 });
 // Input type: fields stay optional so a newer app can talk to an older server.
 export type InviteMemberResponse = z.input<typeof InviteMemberResponse>;

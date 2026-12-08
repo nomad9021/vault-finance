@@ -77,6 +77,13 @@ const EnvSchema = z.object({
   // Public base URL of this server, used to build links in emails
   // (e.g. https://smith.vault.example.com or https://192.168.1.10:8443).
   APP_PUBLIC_URL: z.string().optional(),
+  // ── NetBird (optional) ──
+  // When both are set, invites carry a connection code that lets the invited
+  // person's app install NetBird, join your network and connect in one step.
+  // Use a reusable setup key whose auto-group may only reach this server
+  // (port 8443), and set APP_PUBLIC_URL to the server's NetBird address.
+  NETBIRD_MANAGEMENT_URL: z.string().url().startsWith("https://").optional().or(z.literal("")),
+  NETBIRD_SETUP_KEY: z.string().regex(/^[A-Za-z0-9-]{8,100}$/).optional().or(z.literal("")),
   // Optional post-onboarding feedback survey; the welcome email links it when set.
   SURVEY_URL: z.string().optional(),
 
@@ -122,6 +129,8 @@ export interface AppConfig {
   /** Shared semver for the version-compatibility check. */
   apiVersion: string;
   minClientVersion: string;
+  /** NetBird details handed to invited people (see NETBIRD_* above). */
+  netbird?: { managementUrl: string; setupKey: string };
   /** Outbound email. `host` undefined ⇒ mailer is a no-op. */
   mail: {
     host?: string;
@@ -205,6 +214,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       ...(parsed.APP_PUBLIC_URL ? { appPublicUrl: parsed.APP_PUBLIC_URL.replace(/\/+$/, "") } : {}),
       ...(parsed.SURVEY_URL ? { surveyUrl: parsed.SURVEY_URL } : {}),
     },
+    ...(parsed.NETBIRD_MANAGEMENT_URL && parsed.NETBIRD_SETUP_KEY
+      ? { netbird: { managementUrl: parsed.NETBIRD_MANAGEMENT_URL.replace(/\/+$/, ""), setupKey: parsed.NETBIRD_SETUP_KEY } }
+      : {}),
     updates: {
       enabled: parsed.UPDATE_CHECK_ENABLED === "true",
       manifestUrl: parsed.UPDATE_MANIFEST_URL,

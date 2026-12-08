@@ -29,6 +29,7 @@ import {
   ApiRequestError,
   passwordProblem,
   type PlaidEnv,
+  decodeConnectCode,
 } from "@vault/shared";
 import { THEMES, THEME_LABELS } from "@vault/design-tokens";
 import { Avatar, Button, Card, Dialog, Field, Segmented, Select, Spinner, Tabs, Tag } from "@vault/ui";
@@ -954,6 +955,9 @@ function MembersSection() {
                       inviteUrl: link,
                       serverAddress: new URL(link).origin,
                       version: APP_VERSION,
+                      connectCode: decodeConnectCode(inviteResult.connectCode ?? "")?.netbird
+                        ? (inviteResult.connectCode ?? null)
+                        : null,
                     });
                     void navigator.clipboard.writeText(text).then(() => setCopied("message")).catch(() => {});
                   }}
