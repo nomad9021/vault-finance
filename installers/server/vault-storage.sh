@@ -167,13 +167,13 @@ cmd_create() {
   # are yours for now; the installer hands vault/ to the server container's
   # user, and Postgres/Redis take ownership of their own folders on first start.
   local d
-  for d in postgres vault redis ollama update; do
+  for d in postgres vault redis ollama vllm update; do
     if ! $SUDO test -d "$MOUNT/$d"; then
       $SUDO mkdir "$MOUNT/$d"
       $SUDO chown "$(id -u):$(id -g)" "$MOUNT/$d"
     fi
   done
-  $SUDO chmod 700 "$MOUNT"/{postgres,vault,redis,ollama}
+  $SUDO chmod 700 "$MOUNT"/{postgres,vault,redis,ollama,vllm}
   # Other accounts may pass through to the folders Docker mounts, but can't
   # list or read anything here.
   $SUDO chown root:root "$MOUNT"; $SUDO chmod 711 "$MOUNT"

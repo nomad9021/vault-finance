@@ -80,7 +80,7 @@ changes until you confirm at the end.
 |---|---|---|
 | 1 | Where to keep your data, and whether to lock it with a passphrase | Enter, then **yes**. Write the passphrase down: there's no way back in without it. |
 | 2 | Which port to use | Enter (8443) |
-| 3 | Local AI | **No**. You can turn AI on later in the app. |
+| 3 | AI assistant: none, Ollama or vLLM, on this machine or another one | **1 (no AI)** to start. **2 (Ollama)** works on any machine with 8 GB of RAM; **4 (vLLM)** is fastest with an NVIDIA graphics card. Already run Ollama, vLLM or LM Studio elsewhere? Pick 3 or 5 and type its address: the installer checks it and lists its models. |
 | 4 | Create the owner account now | **No**: the app asks when you first connect. |
 | 5 | Email, so the server can send invites | Optional. For Gmail, make an [app password](https://myaccount.google.com/apppasswords) first; the installer explains how and checks it works. |
 | 6 | NetBird, to use the app away from home | Optional. Make a free account at [app.netbird.io](https://app.netbird.io), create an access token (Team → Users → you → Create Token) and paste it: the installer does the rest. |
@@ -228,7 +228,11 @@ It asks:
   passphrase; after a restart, run `bash installers/server/vault-storage.sh
   unlock` to start the server again.
 - **HTTPS port** (default `8443`).
-- **Local AI?** — default no; you can turn it on later in the app.
+- **AI assistant?** — none (default), Ollama or vLLM, bundled on this
+  machine or running on another computer (any OpenAI-compatible server
+  works: LM Studio, llama.cpp…). For another computer it checks the address
+  and lists the models; bundled vLLM needs an NVIDIA card and the NVIDIA
+  Container Toolkit. Switched on in the app automatically.
 - **Owner account?** — create your login now, or later from the desktop app's
   setup wizard.
 - **Email?** — Gmail (with an app password) or any SMTP provider, so the

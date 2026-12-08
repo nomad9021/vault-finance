@@ -87,6 +87,14 @@ services:
       OLLAMA_HOST: ${OLLAMA_HOST:-ollama}
       OLLAMA_PORT: ${OLLAMA_PORT:-11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.1:8b}
+      # AI provider picked by the installer: ollama, or local_openai for vLLM /
+      # any OpenAI-compatible server. Applied at setup and whenever it changes;
+      # blank = AI off until the owner sets it up in Settings → AI.
+      AI_PROVIDER: ${AI_PROVIDER:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_ENABLED: ${AI_ENABLED:-false}
       # Optional: let the assistant start a separate AI server's Proxmox VM.
       AI_HOST_PROXMOX_URL: ${AI_HOST_PROXMOX_URL:-}
       AI_HOST_PROXMOX_NODE: ${AI_HOST_PROXMOX_NODE:-}
@@ -148,3 +156,39 @@ services:
     #           count: all
     #           capabilities: [gpu]
 
+  # vLLM: fast OpenAI-compatible AI on an NVIDIA GPU. Off unless docker/.env
+  # has COMPOSE_PROFILES=vllm (the installer sets it); the server then talks
+  # to it at http://vllm:8000/v1. Needs the NVIDIA Container Toolkit. The
+  # first start downloads the model from Hugging Face: watch it with
+  # `docker compose logs -f vllm`.
+  vllm:
+    logging: *logging
+    image: vllm/vllm-openai:latest
+    profiles: ["vllm"]
+    restart: unless-stopped
+    ipc: host
+    command:
+      - --model
+      - ${VLLM_MODEL:-Qwen/Qwen2.5-7B-Instruct}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --max-model-len
+      - ${VLLM_MAX_MODEL_LEN:-8192}
+    environment:
+      # Only for gated models (Llama and some others).
+      HF_TOKEN: ${HF_TOKEN:-}
+    volumes:
+      - type: bind
+        source: ${VAULT_DISK:-./data}/vllm
+        target: /root/.cache/huggingface
+        bind:
+          create_host_path: false
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

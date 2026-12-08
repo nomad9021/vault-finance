@@ -25,11 +25,17 @@ main() {
   local ref="${VF_REF:-main}"
   local dir="${VF_DIR:-$HOME/vault-finance}"
 
-  if [ -t 1 ]; then B=$'\033[1m'; GRN=$'\033[32m'; YLW=$'\033[33m'; RED=$'\033[31m'; RST=$'\033[0m'; else B= GRN= YLW= RED= RST=; fi
-  hdr()  { printf '\n%s%s%s\n' "$B" "$*" "$RST"; }
-  ok()   { printf '%s✓%s %s\n' "$GRN" "$RST" "$*"; }
-  warn() { printf '%s!%s %s\n' "$YLW" "$RST" "$*"; }
-  die()  { printf '%s✗ %s%s\n' "$RED" "$*" "$RST" >&2; exit 1; }
+  if [ -t 1 ]; then
+    B=$'\033[1m'; GRN=$'\033[32m'; YLW=$'\033[33m'; RED=$'\033[31m'; RST=$'\033[0m'
+    ACC=$'\033[35m'; [ "$(tput colors 2>/dev/null || echo 8)" -ge 256 ] && ACC=$'\033[38;5;141m'
+  else B= GRN= YLW= RED= RST= ACC=; fi
+  # Same look as the installer it hands over to.
+  local HZ='-' G_OK='OK' G_WARN='!' G_BAD='X'
+  case "$(locale charmap 2>/dev/null)" in UTF-8|utf8) HZ='─' G_OK='✔' G_WARN='▲' G_BAD='✘' ;; esac
+  hdr()  { local r="$HZ$HZ$HZ$HZ$HZ$HZ$HZ$HZ$HZ$HZ"; printf '\n%s%s%s %s%s%s %s%s%s\n' "$ACC" "$HZ$HZ" "$RST" "$B" "$*" "$RST" "$ACC" "$r$r$r" "$RST"; }
+  ok()   { printf '  %s%s%s %s\n' "$GRN" "$G_OK" "$RST" "$*"; }
+  warn() { printf '  %s%s%s %s\n' "$YLW" "$G_WARN" "$RST" "$*"; }
+  die()  { printf '\n  %s%s %s%s\n' "$RED" "$G_BAD" "$*" "$RST" >&2; exit 1; }
 
   hdr "Vault Finance server bootstrap"
   [ "$(uname -s)" = "Linux" ] || die "This bootstrap is for Linux. On macOS/Windows, clone the repo and run the installer for your platform (see README)."

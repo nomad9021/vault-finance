@@ -229,6 +229,23 @@ members or change server-level settings.
 
 ## 7. AI setup (optional)
 
+**Easiest: let the installer do it.** Its AI step offers Ollama or vLLM,
+bundled on the Vault machine or on another computer, and writes the choice to
+`docker/.env`:
+
+| `.env` | Meaning |
+|---|---|
+| `AI_PROVIDER` | `ollama`, or `local_openai` for vLLM / LM Studio / llama.cpp / any OpenAI-compatible server |
+| `AI_BASE_URL` | `http://ollama:11434` (bundled), `http://vllm:8000/v1` (bundled vLLM), or another machine's address (OpenAI-compatible ones end in `/v1`) |
+| `AI_MODEL` | the model name the server knows it by |
+| `AI_API_KEY` | only if that server was started with a key |
+| `AI_ENABLED` | `true` to switch the assistant on |
+| `COMPOSE_PROFILES=vllm`, `VLLM_MODEL`, `HF_TOKEN` | run the bundled vLLM container (NVIDIA GPU + NVIDIA Container Toolkit) |
+
+The server applies these when it's first set up and again whenever they
+change, so re-running the installer switches the provider. Between changes,
+whatever the owner picks in **Settings → AI** stays.
+
 **The AI assistant is off by default.** The app is fully usable without it —
 there's no assistant UI at all until you turn it on. To enable it, open
 **Settings → AI** in the desktop app, pick a provider, and save. Four

@@ -1,4 +1,5 @@
 import cors from "@fastify/cors";
+import { applyInstallerAi } from "./modules/ai/installer-defaults.js";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { AppConfig } from "./config.js";
 import { encryptExistingSecrets } from "./db/encrypt-existing-secrets.js";
@@ -137,6 +138,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   // Upgrades secrets written before column encryption existed. Idempotent, so
   // it's a no-op on every restart after the first.
   await encryptExistingSecrets(app.db, app.log);
+  // The installer's AI choice (docker/.env). A failure leaves AI as it was.
+  await applyInstallerAi(app, opts.config).catch((err) => app.log.error({ err }, "couldn't apply the installer's AI settings"));
   await app.register(authPlugin, {
     jwtSecret: opts.config.jwtSecret,
     accessTokenTtlSeconds: opts.config.accessTokenTtlSeconds,

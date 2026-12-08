@@ -40,10 +40,10 @@ export async function resolveSettings(
     provider,
     aiConfig: {
       provider,
-      model: row?.model ?? config.ollama.model,
+      model: row?.model ?? config.ai.model,
       apiKey: decryptSecret(row?.apiKey ?? null),
       baseUrl:
-        row?.baseUrl ?? `http://${config.ollama.host}:${config.ollama.port}`,
+        row?.baseUrl ?? config.ai.baseUrl,
     },
     qualityModels: parseQualityModels(row?.qualityModels),
     showModelNames: row?.showModelNames ?? false,
