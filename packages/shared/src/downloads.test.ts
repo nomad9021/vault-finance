@@ -8,6 +8,7 @@ describe("appDownloads", () => {
       { label: "Mac (Intel)", url: "https://github.com/nomad9021/vault-finance/releases/download/v0.1.18/Vault.Finance_0.1.18_x64.dmg" },
       { label: "Windows", url: "https://github.com/nomad9021/vault-finance/releases/download/v0.1.18/Vault.Finance_0.1.18_x64-setup.exe" },
       { label: "Linux", url: "https://github.com/nomad9021/vault-finance/releases/download/v0.1.18/Vault.Finance_0.1.18_amd64.AppImage" },
+      { label: "Android phone", url: "https://github.com/nomad9021/vault-finance/releases/download/v0.1.18/Vault.Finance_0.1.18_android.apk" },
     ]);
   });
 });

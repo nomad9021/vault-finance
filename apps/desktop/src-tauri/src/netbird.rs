@@ -231,14 +231,14 @@ const INSTALLER: (&str, &str) = (
 );
 #[cfg(target_os = "macos")]
 const INSTALLER: (&str, &str) = ("https://pkgs.netbird.io/macos/universal", "netbird.pkg");
-#[cfg(all(unix, not(target_os = "macos")))]
+#[cfg(target_os = "linux")]
 const INSTALLER: (&str, &str) = ("https://pkgs.netbird.io/install.sh", "netbird-install.sh");
 
 /// Download NetBird's official installer and run it with the system's own
 /// administrator prompt (UAC, macOS password dialog, polkit). The VPN adapter
 /// needs admin rights once; after that the app drives NetBird as a normal user.
 pub async fn install() -> ActionResult {
-    #[cfg(any(windows, target_os = "macos", all(unix, not(target_os = "macos"), not(target_os = "android"))))]
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     {
         if find_cli().is_some() {
             return ActionResult { ok: true, status: status(), message: None };
@@ -263,10 +263,11 @@ pub async fn install() -> ActionResult {
             Err(e) => fail(after, e.to_string()),
         }
     }
-    #[cfg(not(any(windows, target_os = "macos", all(unix, not(target_os = "macos"), not(target_os = "android")))))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     fail(blank("NotInstalled", false, None), "Install the NetBird app from your app store.")
 }
 
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 async fn download(url: &str) -> Result<Vec<u8>, String> {
     let client = reqwest::Client::builder()
         .https_only(true)
@@ -280,6 +281,7 @@ async fn download(url: &str) -> Result<Vec<u8>, String> {
     resp.bytes().await.map(|b| b.to_vec()).map_err(|e| e.to_string())
 }
 
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 fn elevated(cmd: std::process::Command) -> Result<(), String> {
     let out = run(cmd, Duration::from_secs(600)).map_err(|e| e.to_string())?;
     if out.status.success() {
@@ -322,7 +324,7 @@ fn run_installer(path: &std::path::Path) -> Result<(), String> {
     elevated(cmd)
 }
 
-#[cfg(all(unix, not(target_os = "macos")))]
+#[cfg(target_os = "linux")]
 fn run_installer(path: &std::path::Path) -> Result<(), String> {
     // pkexec shows the desktop's own password prompt. NetBird's install.sh
     // adds its package repository and installs + starts the service.

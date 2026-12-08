@@ -140,3 +140,85 @@ jobs:
           # keeps pointing at the previous version) are set there.
           releaseId: ${{ needs.create-release.outputs.id }}
           args: ${{ matrix.args }}
+
+  # Android phone app: a signed APK attached to the same draft release.
+  # Needs ANDROID_KEYSTORE (base64 of a .jks), ANDROID_KEYSTORE_PASSWORD and
+  # ANDROID_KEY_ALIAS; without them the job is skipped. Keep the keystore
+  # safe: Android only installs updates signed with the same key.
+  android:
+    needs: create-release
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.HAS_KEYSTORE == 'true'
+      - uses: pnpm/action-setup@v4
+        if: env.HAS_KEYSTORE == 'true'
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        if: env.HAS_KEYSTORE == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        if: env.HAS_KEYSTORE == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        if: env.HAS_KEYSTORE == 'true'
+      - name: Android NDK
+        if: env.HAS_KEYSTORE == 'true'
+        run: |
+          sdkmanager --install "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        if: env.HAS_KEYSTORE == 'true'
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android,wasm32-unknown-unknown
+      - uses: taiki-e/install-action@v2
+        if: env.HAS_KEYSTORE == 'true'
+        with:
+          tool: wasm-pack
+      - uses: Swatinem/rust-cache@v2
+        if: env.HAS_KEYSTORE == 'true'
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - run: pnpm install --frozen-lockfile
+        if: env.HAS_KEYSTORE == 'true'
+      - run: pnpm --filter @vault/shared --filter @vault/design-tokens --filter @vault/ui build
+        if: env.HAS_KEYSTORE == 'true'
+
+      - name: Build the APK
+        if: env.HAS_KEYSTORE == 'true'
+        working-directory: apps/desktop
+        run: |
+          pnpm exec tauri android init --ci
+          pnpm exec tauri android build --apk --ci
+
+      - name: Sign and attach to release
+        if: env.HAS_KEYSTORE == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REF_NAME: ${{ github.ref_name }}
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          unsigned=$(find apps/desktop/src-tauri/gen/android -name '*universal-release-unsigned.apk' | head -1)
+          ks="$RUNNER_TEMP/release.jks"
+          printf '%s' "$ANDROID_KEYSTORE" | base64 -d > "$ks"
+          "$tools/zipalign" -f -p 4 "$unsigned" "$RUNNER_TEMP/aligned.apk"
+          out="$RUNNER_TEMP/Vault.Finance_${REF_NAME#v}_android.apk"
+          "$tools/apksigner" sign --ks "$ks" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --out "$out" "$RUNNER_TEMP/aligned.apk"
+          rm -f "$ks"
+          gh release upload "$REF_NAME" "$out" --clobber

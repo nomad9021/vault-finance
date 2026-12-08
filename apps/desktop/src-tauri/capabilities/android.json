@@ -1,0 +1,17 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "android",
+  "description": "Android main window: like iOS, no updater (Google Play or the APK installs updates) and no fullscreen. Outside links and the NetBird handoff go through the Rust open_external command, so the webview gets no opener permission.",
+  "windows": [
+    "main"
+  ],
+  "platforms": [
+    "android"
+  ],
+  "permissions": [
+    "core:default",
+    "os:default",
+    "store:default",
+    "process:allow-restart"
+  ]
+}

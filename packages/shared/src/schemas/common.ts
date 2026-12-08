@@ -40,7 +40,7 @@ export const ApiError = z.object({
 });
 export type ApiError = z.infer<typeof ApiError>;
 
-export const Platform = z.enum(["windows", "macos", "linux", "ios"]);
+export const Platform = z.enum(["windows", "macos", "linux", "ios", "android"]);
 export type Platform = z.infer<typeof Platform>;
 
 export const UserRole = z.enum(["owner", "member"]);

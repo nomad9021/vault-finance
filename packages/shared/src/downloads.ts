@@ -20,6 +20,7 @@ export function appDownloads(version: string): AppDownload[] {
     { label: "Mac (Intel)", url: file("x64.dmg") },
     { label: "Windows", url: file("x64-setup.exe") },
     { label: "Linux", url: file("amd64.AppImage") },
+    { label: "Android phone", url: file("android.apk") },
   ];
 }
 
@@ -42,7 +43,7 @@ export function inviteMessage(input: {
   return [
     `${input.inviterName} invited you to Vault Finance.`,
     "",
-    "1. Install the app for your computer:",
+    "1. Install the app for your computer or Android phone:",
     downloads,
     `   (All downloads: ${RELEASES_PAGE_URL})`,
     "",

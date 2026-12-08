@@ -46,7 +46,7 @@ describe("joinWithCode", () => {
       },
     } as unknown as HostPlatform;
     const server = await joinWithCode(code, platform, () => {}, () => new Promise((r) => setTimeout(r, 1)));
-    expect(server).toBe("https://10.99.0.20:8443");
+    expect(server).toEqual({ server: "https://10.99.0.20:8443" });
     expect(calls).toEqual(["install", "join A1B2C3D4-E5F6 https://netbird.example.com"]);
     expect(getPrivateNetwork()).toBe("netbird");
     expect(getNetbirdManagementUrl()).toBe("https://netbird.example.com");
@@ -59,6 +59,14 @@ describe("joinWithCode", () => {
       netbirdJoin: async () => ({ ok: false, status: st("NeedsLogin"), message: "key expired" }),
     } as unknown as HostPlatform;
     await expect(joinWithCode(code, platform, () => {}, noWait)).rejects.toThrow("key expired");
+  });
+
+  it("on Android, hands over to the NetBird app with what to enter", async () => {
+    const platform = { netbirdHandoff: async () => {} } as unknown as HostPlatform;
+    expect(await joinWithCode(code, platform, () => {}, noWait)).toEqual({
+      server: "https://10.99.0.20:8443",
+      handoff: { managementUrl: "https://netbird.example.com", setupKey: "A1B2C3D4-E5F6" },
+    });
   });
 
   it("on devices the app can't drive NetBird on, explains the manual steps", async () => {

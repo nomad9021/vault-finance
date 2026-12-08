@@ -67,6 +67,12 @@
 2. **Desktop app:** download it for Windows, macOS or Linux from the [latest release](https://github.com/nomad9021/vault-finance/releases/latest).
 3. **Connect:** enter your server's address, confirm its fingerprint once, and create the owner account.
 4. **iPhone (optional):** build it on a Mac with your Apple ID; see [docs/ios.md](docs/ios.md).
+5. **Android (optional):** install the `android.apk` from the [latest release](https://github.com/nomad9021/vault-finance/releases/latest)
+   (allow installs from your browser when Android asks). Away from home, paste your invite's connection code
+   and the app walks you through joining in the NetBird app.
+
+New to the app? A guided tour starts on first sign-in: it dims the screen, highlights each feature in turn,
+and lets you set each one up as you go or skip it. Run it again from **Settings → Guided tour**.
 
 ---
 

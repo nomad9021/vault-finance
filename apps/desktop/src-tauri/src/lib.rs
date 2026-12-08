@@ -36,6 +36,12 @@ pub fn run() {
             .plugin(tauri_plugin_biometric::init())
             .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build());
     }
+    // Android: outside links and the NetBird app handoff open through the
+    // system, the same way.
+    #[cfg(target_os = "android")]
+    {
+        builder = builder.plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build());
+    }
     builder
         .invoke_handler(tauri::generate_handler![
             commands::http_request,

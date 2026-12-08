@@ -150,7 +150,7 @@ export function memberInvite(input: {
   const downloads = appDownloads(input.version);
   const lines = [
     `${input.inviterName} invited you to join their ${BRAND} household.`,
-    `1. Install the app for your computer:\n${downloads.map((d) => `${d.label}: ${d.url}`).join("\n")}\n(All downloads: ${RELEASES_PAGE_URL})`,
+    `1. Install the app for your computer or Android phone:\n${downloads.map((d) => `${d.label}: ${d.url}`).join("\n")}\n(All downloads: ${RELEASES_PAGE_URL})`,
     `2. Open this link to set your password and finish creating your account:\n${input.inviteUrl}\nThe link expires ${expires}.`,
     code
       ? `3. Open ${BRAND} and paste this connection code into the server address box. The app sets up the secure connection to ${input.inviterName}'s server for you (approve the one administrator prompt), then you can sign in:\n${code}`

@@ -270,7 +270,7 @@ pub fn open_external(
     }
     // iOS apps can't start other programs; the opener plugin hands the link
     // to Safari.
-    #[cfg(target_os = "ios")]
+    #[cfg(any(target_os = "ios", target_os = "android"))]
     let result = {
         use tauri_plugin_opener::OpenerExt;
         app.opener().open_url(&url, None::<&str>)
@@ -286,7 +286,7 @@ pub fn open_external(
             .creation_flags(0x0800_0000)
             .spawn()
     };
-    #[cfg(all(unix, not(any(target_os = "macos", target_os = "ios"))))]
+    #[cfg(target_os = "linux")]
     let result = std::process::Command::new("xdg-open").arg(&url).spawn();
     result
         .map(|_| ())
