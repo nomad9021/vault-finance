@@ -72,6 +72,7 @@ export function Sidebar({ page, onNavigate }: { page: PageId; onNavigate: (p: Pa
               {pages.map((p) => (
                 <button
                   key={p.id}
+                  data-tour={`nav-${p.id}`}
                   className="nav-item"
                   data-active={page === p.id ? "true" : undefined}
                   aria-current={page === p.id ? "page" : undefined}
@@ -172,6 +173,7 @@ export function Rail({ page, onNavigate, expandable = false }: { page: PageId; o
               {pages.map((p) => (
                 <button
                   key={p.id}
+                  data-tour={`nav-${p.id}`}
                   className="rail-item"
                   data-label={p.label}
                   data-active={page === p.id ? "true" : undefined}

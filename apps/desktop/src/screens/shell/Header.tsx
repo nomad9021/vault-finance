@@ -50,9 +50,9 @@ export function Header({
 
       <div className="row" style={{ gap: "var(--space-2)", flex: "none" }}>
         {narrow ? (
-          <Button variant="ghost" icon="search" onClick={onOpenPalette} aria-label="Search" />
+          <Button variant="ghost" icon="search" onClick={onOpenPalette} aria-label="Search" data-tour="search" />
         ) : (
-          <button className="search-trigger" onClick={onOpenPalette}>
+          <button className="search-trigger" onClick={onOpenPalette} data-tour="search">
             <Icon name="search" size={15} />
             <span style={{ flex: 1, textAlign: "left" }}>Search…</span>
             <span className="kbd">{mac ? "⌘" : "Ctrl"}</span>
@@ -61,7 +61,7 @@ export function Header({
         )}
 
         {aiVisible && !narrow && (
-          <Button variant="glass" icon="sparkle" onClick={() => onNavigate("assistant")}>
+          <Button variant="glass" icon="sparkle" onClick={() => onNavigate("assistant")} data-tour="ask-ai">
             Ask AI
           </Button>
         )}

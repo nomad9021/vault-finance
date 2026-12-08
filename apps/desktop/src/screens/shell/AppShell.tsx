@@ -8,6 +8,7 @@ import { useChat } from "../../state/chat.js";
 import { useApp } from "../../state/store.js";
 import { AccountsPage } from "./AccountsPage.js";
 import { AssistantBubble } from "./AssistantBubble.js";
+import { GuidedTour } from "./GuidedTour.js";
 import { AssistantPage } from "./AssistantPage.js";
 import { BillsPage } from "./BillsPage.js";
 import { BudgetsPage } from "./BudgetsPage.js";
@@ -214,6 +215,7 @@ export function AppShell() {
         ) : (
           <AssistantBubble phone={narrow} onOpenPage={() => navigate("assistant")} />
         ))}
+      <GuidedTour onNavigate={navigate} />
       <CommandPalette
         open={paletteOpen}
         commands={commands}
