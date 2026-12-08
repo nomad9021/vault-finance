@@ -2,7 +2,8 @@
 #
 # Vault Finance — interactive server installer (Linux / macOS).
 #
-# Asks a few questions (where to store data, which port, AI, owner account),
+# Asks a few questions (where to store data, which port, AI, owner account,
+# optional NetBird so people can reach the server away from home),
 # writes docker/.env, brings up the Docker Compose stack, and — if you want —
 # creates your owner account. Safe to re-run: it reads your existing answers
 # from docker/.env as defaults.
@@ -235,6 +236,39 @@ if yesno "Create the owner account now?" "n"; then
   done
 fi
 
+hdr "6. Reach it away from home with NetBird (optional)"
+say "${DIM}NetBird is a private network: invited people's apps join it with one connection code${RST}"
+say "${DIM}and reach this server from anywhere, with nothing opened to the internet.${RST}"
+say "${DIM}You need a NetBird server: NetBird's hosted one (https://api.netbird.io, free tier) or${RST}"
+say "${DIM}your own (https://docs.netbird.io/selfhosted/selfhosted-quickstart). In its dashboard:${RST}"
+say "${DIM}  1. Create a group for this server (e.g. vault) and one for people (e.g. vault-users).${RST}"
+say "${DIM}  2. Add an access policy: vault-users -> vault, TCP port $VAULT_PORT only.${RST}"
+say "${DIM}  3. Create a one-off setup key with auto-group 'vault' (for this server), and a${RST}"
+say "${DIM}     reusable setup key with auto-group 'vault-users' (shared in invites).${RST}"
+NETBIRD_MANAGEMENT_URL="$(envget NETBIRD_MANAGEMENT_URL)"
+NETBIRD_SETUP_KEY="$(envget NETBIRD_SETUP_KEY)"
+APP_PUBLIC_URL="$(envget APP_PUBLIC_URL)"
+NB_SERVER_KEY=""
+if yesno "Set up NetBird?" "$([ -n "$NETBIRD_MANAGEMENT_URL" ] && echo y || echo n)"; then
+  while :; do
+    ask NETBIRD_MANAGEMENT_URL "  NetBird server address:" "${NETBIRD_MANAGEMENT_URL:-https://api.netbird.io}"
+    NETBIRD_MANAGEMENT_URL="${NETBIRD_MANAGEMENT_URL%/}"
+    case "$NETBIRD_MANAGEMENT_URL" in https://*) break ;; *) warn "Must start with https://." ;; esac
+  done
+  if command -v netbird >/dev/null 2>&1 && netbird status 2>/dev/null | grep -q '^Management: Connected'; then
+    ok "This machine is already on NetBird."
+  else
+    ask_secret NB_SERVER_KEY "  One-off setup key for THIS server (hidden):"
+  fi
+  ask_secret NB_PEOPLE_KEY "  Reusable setup key for invited people (hidden, blank = keep current):"
+  [ -n "$NB_PEOPLE_KEY" ] && NETBIRD_SETUP_KEY="$NB_PEOPLE_KEY"
+  for k in "$NB_SERVER_KEY" "$NETBIRD_SETUP_KEY"; do
+    [ -z "$k" ] || [[ "$k" =~ ^[A-Za-z0-9-]{8,100}$ ]] || die "That setup key doesn't look right (letters, digits and dashes only)."
+  done
+else
+  NETBIRD_MANAGEMENT_URL=""; NETBIRD_SETUP_KEY=""
+fi
+
 # ---- write docker/.env ------------------------------------------------------
 POSTGRES_USER="$(envget POSTGRES_USER)"; POSTGRES_USER="${POSTGRES_USER:-vault}"
 POSTGRES_DB="$(envget POSTGRES_DB)"; POSTGRES_DB="${POSTGRES_DB:-vault}"
@@ -260,6 +294,14 @@ OLLAMA_MODEL=$OLLAMA_MODEL
 
 LOG_LEVEL=info
 "
+# Settings this installer doesn't ask about are carried over unchanged.
+for key in SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_SECURE MAIL_FROM SURVEY_URL \
+           AI_HOST_PROXMOX_URL AI_HOST_PROXMOX_NODE AI_HOST_VMID AI_HOST_PROXMOX_TOKEN AI_HOST_PROXMOX_FINGERPRINT \
+           UPDATE_CHECK_ENABLED UPDATE_OPERATOR_MANAGED VAULT_VERSION; do
+  val="$(envget "$key")"
+  [ -n "$val" ] && ENV_CONTENT+="$key=$val
+"
+done
 
 hdr "Review"
 say "Configuration to be written to ${B}$ENV_FILE${RST}:"
@@ -268,6 +310,7 @@ say "Data directory : ${B}$VAULT_DISK${RST}"
 say "Server URL     : ${B}https://localhost:$VAULT_PORT${RST}"
 [ -n "$PULL_MODEL" ] && say "Will pull model: ${B}$PULL_MODEL${RST} (this can be several GB)"
 [ -n "$OWNER_EMAIL" ] && say "Owner account  : ${B}$OWNER_EMAIL${RST}"
+[ -n "$NETBIRD_MANAGEMENT_URL" ] && say "NetBird        : ${B}$NETBIRD_MANAGEMENT_URL${RST}${NB_SERVER_KEY:+ (this server joins it; asks for sudo)}"
 
 if [ "$DRY_RUN" = "1" ]; then
   echo; ok "Dry run complete — nothing was changed."
@@ -282,6 +325,42 @@ if [ "$STORAGE_SETUP" = "1" ]; then
   bash "$SCRIPT_DIR/vault-storage.sh" create --mount "$VAULT_DISK" \
     || die "Encrypted storage wasn't set up — nothing else was changed. Re-run the installer to try again."
 fi
+if [ -n "$NETBIRD_MANAGEMENT_URL" ]; then
+  hdr "Joining NetBird"
+  if ! command -v netbird >/dev/null 2>&1; then
+    say "${DIM}Installing NetBird from its official package source (asks for sudo)…${RST}"
+    nb_installer="$(mktemp)"
+    curl -fsSL https://pkgs.netbird.io/install.sh -o "$nb_installer" || die "Couldn't download NetBird's installer."
+    sudo sh "$nb_installer" || die "Installing NetBird failed."
+    rm -f "$nb_installer"
+  fi
+  if [ -n "$NB_SERVER_KEY" ]; then
+    # Through a private file so the key never shows in the process list.
+    nb_key="$(mktemp)"; chmod 600 "$nb_key"; printf '%s' "$NB_SERVER_KEY" > "$nb_key"
+    sudo netbird up --management-url "$NETBIRD_MANAGEMENT_URL" --setup-key-file "$nb_key" --hostname vault \
+      || { rm -f "$nb_key"; die "NetBird didn't accept this server's setup key."; }
+    rm -f "$nb_key"
+  fi
+  NB_IP=""
+  for _ in $(seq 1 15); do
+    NB_IP="$(netbird status 2>/dev/null | sed -n 's/^NetBird IP: \([0-9.]*\).*/\1/p')"
+    [ -n "$NB_IP" ] && break; sleep 2
+  done
+  if [ -n "$NB_IP" ]; then
+    ok "On NetBird as $NB_IP"
+    # Invites use this address: it works for invited people wherever they are.
+    APP_PUBLIC_URL="https://$NB_IP:$VAULT_PORT"
+  else
+    warn "NetBird hasn't connected yet; invites will use the address the app connects with."
+  fi
+  ENV_CONTENT+="
+# NetBird: invites carry a connection code with these (docs/self-hosting.md).
+NETBIRD_MANAGEMENT_URL=$NETBIRD_MANAGEMENT_URL
+NETBIRD_SETUP_KEY=$NETBIRD_SETUP_KEY
+"
+fi
+[ -n "$APP_PUBLIC_URL" ] && ENV_CONTENT+="APP_PUBLIC_URL=$APP_PUBLIC_URL
+"
 mkdir -p "$VAULT_DISK"/{postgres,vault,redis,ollama,update}
 # Holds the database password: readable by you alone.
 ( umask 077; printf '%s' "$ENV_CONTENT" > "$ENV_FILE" )
@@ -347,6 +426,7 @@ hdr "${GRN}Done.${RST}"
 say "Open the desktop app and connect to one of:"
 say "  • Same machine : ${B}https://localhost:$VAULT_PORT${RST}"
 say "  • Other devices: ${B}https://$LAN_IP:$VAULT_PORT${RST}"
+[ -n "${NB_IP:-}" ] && say "  • Away from home (NetBird): ${B}https://$NB_IP:$VAULT_PORT${RST} — invites include a connection code for it"
 [ -z "$OWNER_EMAIL" ] && say "\nThe app's setup wizard will create your owner account on first connect."
 say "\nUseful commands (from the ${B}docker/${RST} folder):"
 say "  ${DIM}$DC ps${RST}          # status"

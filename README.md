@@ -230,7 +230,11 @@ owner sees it and gets a plain-language fix if anything is wrong; other
 members just see the app icon while it starts, and a one-line explanation if
 something stops it opening. Opening the app also syncs your bank data. If your server is on Tailscale and
 Tailscale is off, the app can **turn it on for you** — from the connect
-screen, the system check, or **Settings → Tailscale**.
+screen, the system check, or **Settings → Tailscale**. NetBird works the same way,
+and the app can install it for you: with NetBird set up on the server (the
+installer offers it), every invite carries a **connection code** that the invited
+person pastes into the app to install NetBird, join and connect in one step. See
+[docs/self-hosting.md](docs/self-hosting.md#netbird-with-connection-codes-least-setup-for-invited-people).
 
 ### 4. Name your household and add family members
 

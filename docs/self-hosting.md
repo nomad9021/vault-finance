@@ -109,13 +109,34 @@ you reach the machine:
 | Tailscale / VPN | `https://<tailscale-ip-or-magicdns-name>:8443` |
 | Reverse proxy with real TLS | whatever hostname the proxy serves |
 
-**Other private networks work too.** Headscale, NetBird, Twingate, ZeroTier,
+**Other private networks work too.** Headscale, Twingate, ZeroTier,
 WireGuard or any similar VPN only needs to make the server reachable: enter the
 server's address on that network when you connect, and choose your network under
-**Settings → Connection → Private network**. The app reads and switches only the
-Tailscale client (which Headscale also uses); turn any other VPN on from its own
-app. A VPN being off never blocks the app as long as the server answers, so
-leaving it off at home is fine.
+**Settings → Connection → Private network**. The app reads and switches the
+Tailscale client (which Headscale also uses) and the NetBird client; turn any
+other VPN on from its own app. A VPN being off never blocks the app as long as
+the server answers, so leaving it off at home is fine.
+
+### NetBird with connection codes (least setup for invited people)
+
+With NetBird, people you invite don't need a NetBird account or any VPN setup:
+
+1. Use NetBird's hosted service or [self-host it](https://docs.netbird.io/selfhosted/selfhosted-quickstart)
+   (needs a domain and ports 443/tcp + 3478/udp reachable).
+2. In the NetBird dashboard create two groups, `vault` (the server) and
+   `vault-users` (people), and one policy: `vault-users → vault`, TCP 8443 only.
+3. Create a **one-off** setup key with auto-group `vault` (for the server) and a
+   **reusable** one with auto-group `vault-users` (shared in invites).
+4. Run the installer and answer **yes** at *Reach it away from home with NetBird*.
+   It installs NetBird on the server, joins it, and sets `APP_PUBLIC_URL`,
+   `NETBIRD_MANAGEMENT_URL` and `NETBIRD_SETUP_KEY` in `docker/.env`.
+
+Every invite then includes a `VAULT-…` **connection code**. The invited person
+pastes it into the app's server address box: on Windows, macOS and Linux the app
+installs NetBird (one administrator prompt), joins with the key, and connects.
+Anyone holding the code can join the `vault-users` group, which can only reach
+the server's port; rotate the reusable key in the NetBird dashboard if a code
+leaks, and update `NETBIRD_SETUP_KEY`.
 
 **Home and away:** add the server's other address under **Settings → Connection →
 Second address**. The app uses whichever address answers and moves between them
