@@ -1,6 +1,7 @@
 mod biometric;
 mod commands;
 mod lockwatch;
+mod netbird;
 mod tailscale;
 mod tls;
 
@@ -48,6 +49,10 @@ pub fn run() {
             commands::tailscale_status,
             commands::tailscale_up,
             commands::tailscale_down,
+            commands::netbird_status,
+            commands::netbird_up,
+            commands::netbird_down,
+            commands::netbird_install,
             commands::open_external,
             commands::external_updater_available,
             commands::run_external_updater,

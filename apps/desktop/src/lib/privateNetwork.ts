@@ -51,9 +51,33 @@ export function setPrivateNetwork(id: PrivateNetworkId): void {
   }
 }
 
-/** The app can read and switch this one through the Tailscale client. */
+/** The app can read and switch this one through its client's CLI. */
 export function usesTailscaleClient(id: PrivateNetworkId): boolean {
-  return id === "tailscale" || id === "headscale";
+  return id === "tailscale" || id === "headscale" || id === "netbird";
+}
+
+/** Which client CLI the desktop app drives for this device's network. */
+export function vpnClient(): "tailscale" | "netbird" {
+  return getPrivateNetwork() === "netbird" ? "netbird" : "tailscale";
+}
+
+const NETBIRD_URL_KEY = "netbird-management-url";
+
+/** The NetBird server this device joined (from its invite); not a secret. */
+export function getNetbirdManagementUrl(): string {
+  try {
+    return localStorage.getItem(NETBIRD_URL_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function setNetbirdManagementUrl(url: string): void {
+  try {
+    localStorage.setItem(NETBIRD_URL_KEY, url);
+  } catch {
+    // Not remembered; the user can type it again.
+  }
 }
 
 /** How to name it in a sentence, or null when there's no private network. */

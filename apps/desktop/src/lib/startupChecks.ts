@@ -150,8 +150,8 @@ export function tailscaleCheck(ts: TailscaleStatus, address: string, serverDown:
           id: "tailscale",
           label,
           level: "warn",
-          detail: `This server's address is on ${label}, but Tailscale isn't installed on this computer.`,
-          hint: "Install Tailscale and sign in with the same account as the server.",
+          detail: `This server's address is on ${label}, but ${label} isn't installed on this computer.`,
+          hint: `Install ${label} and sign in with the same account as the server.`,
           action: "tailscale-install",
         }
       : { id: "tailscale", label, level: "off", detail: "Not installed." };
@@ -191,8 +191,8 @@ export function tailscaleCheck(ts: TailscaleStatus, address: string, serverDown:
         id: "tailscale",
         label,
         level: "warn",
-        detail: ts.error ?? "The Tailscale service isn't running.",
-        hint: "Start the Tailscale app (or the tailscaled service), then retry.",
+        detail: ts.error ?? `The ${label} service isn't running.`,
+        hint: `Start the ${label} app (or its background service), then retry.`,
       };
     case "Starting":
       return { id: "tailscale", label, level: serverDown ? "warn" : "off", detail: "Connecting…" };

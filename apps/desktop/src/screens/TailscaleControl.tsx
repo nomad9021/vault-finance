@@ -1,6 +1,12 @@
-import { Button, Spinner } from "@vault/ui";
+import { Button, Field, Spinner } from "@vault/ui";
 import { useEffect, useState } from "react";
-import { getPrivateNetwork, PRIVATE_NETWORKS, usesTailscaleClient } from "../lib/privateNetwork.js";
+import {
+  getNetbirdManagementUrl,
+  getPrivateNetwork,
+  PRIVATE_NETWORKS,
+  setNetbirdManagementUrl,
+  usesTailscaleClient,
+} from "../lib/privateNetwork.js";
 import { TAILSCALE_DOWNLOAD_URL } from "../lib/startupChecks.js";
 import type { TailscaleStatus } from "../platform/index.js";
 import { useApp } from "../state/store.js";
@@ -18,7 +24,7 @@ function describe(s: TailscaleStatus, label: string): { text: string; color: str
     case "Starting":
       return { text: "Connecting…", color: "var(--color-warning)" };
     case "DaemonDown":
-      return { text: "Tailscale service isn't running", color: "var(--color-negative)" };
+      return { text: `${label} service isn't running`, color: "var(--color-negative)" };
     case "NotInstalled":
       return { text: "Not installed", color: "var(--content-tertiary)" };
     default:
@@ -39,8 +45,11 @@ export function TailscaleControl({ compact = false }: { compact?: boolean }) {
   const turnOff = useApp((s) => s.turnOffTailscale);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [setupKey, setSetupKey] = useState("");
+  const [managementUrl, setManagementUrl] = useState(getNetbirdManagementUrl);
 
   const network = getPrivateNetwork();
+  const netbird = network === "netbird";
   const label = PRIVATE_NETWORKS[network].label;
   const supported = Boolean(platform?.tailscaleStatus) && usesTailscaleClient(network);
   useEffect(() => {
@@ -71,6 +80,28 @@ export function TailscaleControl({ compact = false }: { compact?: boolean }) {
     }
   };
 
+  const install = () =>
+    act(async () => {
+      if (!platform.netbirdInstall) return null;
+      setMessage("Installing NetBird. Approve the administrator prompt when it appears…");
+      const r = await platform.netbirdInstall();
+      await refresh();
+      return r;
+    });
+
+  const join = () =>
+    act(async () => {
+      if (!platform.netbirdJoin) return null;
+      const url = managementUrl.trim();
+      const r = await platform.netbirdJoin(setupKey.trim(), url);
+      if (r.ok) {
+        setNetbirdManagementUrl(url);
+        setSetupKey("");
+      }
+      await refresh();
+      return r;
+    });
+
   const look = describe(status, label);
   const running = status.state === "Running";
 
@@ -97,9 +128,15 @@ export function TailscaleControl({ compact = false }: { compact?: boolean }) {
         </span>
         <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
           {status.state === "NotInstalled" ? (
-            <Button variant="secondary" onClick={() => void platform.openExternal?.(TAILSCALE_DOWNLOAD_URL)}>
-              Get Tailscale
-            </Button>
+            netbird && platform.netbirdInstall ? (
+              <Button variant="primary" onClick={() => void install()} disabled={busy}>
+                {busy ? <Spinner label="Installing" /> : "Install NetBird"}
+              </Button>
+            ) : (
+              <Button variant="secondary" onClick={() => void platform.openExternal?.(TAILSCALE_DOWNLOAD_URL)}>
+                Get Tailscale
+              </Button>
+            )
           ) : running ? (
             !compact && (
               <Button variant="ghost" onClick={() => void act(turnOff)} disabled={busy}>
@@ -118,7 +155,44 @@ export function TailscaleControl({ compact = false }: { compact?: boolean }) {
         </span>
       </div>
       {!compact && running && status.dnsName && (
-        <div className="card-meta">This computer is {status.dnsName} on your tailnet.</div>
+        <div className="card-meta">
+          This computer is {status.dnsName} on your {netbird ? "NetBird network" : "tailnet"}.
+        </div>
+      )}
+      {netbird && !running && status.installed && platform.netbirdJoin && (
+        <form
+          style={{ display: "grid", gap: 8 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void join();
+          }}
+        >
+          <div className="card-meta">
+            Joining with a setup key from your invite needs no NetBird account. Leave the key empty to sign in
+            through the browser instead.
+          </div>
+          <Field
+            label="NetBird server"
+            placeholder="https://netbird.example.com"
+            value={managementUrl}
+            onChange={(e) => setManagementUrl(e.target.value)}
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+          />
+          <Field
+            label="Setup key"
+            placeholder="From your invite"
+            value={setupKey}
+            onChange={(e) => setSetupKey(e.target.value)}
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+          />
+          <Button type="submit" variant="primary" disabled={busy || (setupKey.trim() !== "" && !managementUrl.trim())}>
+            {busy ? <Spinner label="Joining" /> : setupKey.trim() ? "Join with setup key" : "Sign in with browser"}
+          </Button>
+        </form>
       )}
       {status.health[0] && <div className="card-meta">{status.health[0]}</div>}
       {status.state === "DaemonDown" && status.error && <div className="card-meta">{status.error}</div>}

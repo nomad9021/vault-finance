@@ -80,7 +80,7 @@ pub fn find_cli() -> Option<PathBuf> {
     })
 }
 
-fn command(program: &std::path::Path) -> Command {
+pub(crate) fn command(program: &std::path::Path) -> Command {
     #[allow(unused_mut)]
     let mut cmd = Command::new(program);
     cmd.stdin(Stdio::null());
@@ -94,7 +94,7 @@ fn command(program: &std::path::Path) -> Command {
 }
 
 /// Run to completion, but give up (and kill the child) after `limit`.
-fn run(mut cmd: Command, limit: Duration) -> std::io::Result<Output> {
+pub(crate) fn run(mut cmd: Command, limit: Duration) -> std::io::Result<Output> {
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = cmd.spawn()?;
     let started = Instant::now();
@@ -110,7 +110,7 @@ fn run(mut cmd: Command, limit: Duration) -> std::io::Result<Output> {
     }
 }
 
-fn text(out: &Output) -> String {
+pub(crate) fn text(out: &Output) -> String {
     let mut s = String::from_utf8_lossy(&out.stderr).trim().to_string();
     let stdout = String::from_utf8_lossy(&out.stdout);
     if !stdout.trim().is_empty() {

@@ -375,3 +375,36 @@ pub fn delete_secret(key: String) -> Result<(), CommandError> {
         Err(e) => Err(e.into()),
     }
 }
+
+// ── NetBird (src/netbird.rs), same pattern as Tailscale above. ──
+
+#[tauri::command]
+pub async fn netbird_status() -> Result<crate::tailscale::TailscaleStatus, CommandError> {
+    tauri::async_runtime::spawn_blocking(crate::netbird::status)
+        .await
+        .map_err(|e| CommandError::Other(e.to_string()))
+}
+
+/// Join with an optional setup key and NetBird server address; both come from
+/// the user's invite and are passed straight to the NetBird CLI, never stored.
+#[tauri::command]
+pub async fn netbird_up(
+    setup_key: Option<String>,
+    management_url: Option<String>,
+) -> Result<crate::tailscale::TailscaleActionResult, CommandError> {
+    tauri::async_runtime::spawn_blocking(move || crate::netbird::up(setup_key, management_url))
+        .await
+        .map_err(|e| CommandError::Other(e.to_string()))
+}
+
+#[tauri::command]
+pub async fn netbird_down() -> Result<crate::tailscale::TailscaleActionResult, CommandError> {
+    tauri::async_runtime::spawn_blocking(crate::netbird::down)
+        .await
+        .map_err(|e| CommandError::Other(e.to_string()))
+}
+
+#[tauri::command]
+pub async fn netbird_install() -> Result<crate::tailscale::TailscaleActionResult, CommandError> {
+    Ok(crate::netbird::install().await)
+}

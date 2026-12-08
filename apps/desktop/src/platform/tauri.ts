@@ -15,6 +15,7 @@ import type {
   TailscaleStatus,
 } from "./types.js";
 import { followKeyboard, suppressProgrammaticKeyboard } from "./iosKeyboard.js";
+import { vpnClient } from "../lib/privateNetwork.js";
 
 interface RustHttpResponse {
   status: number;
@@ -184,14 +185,22 @@ export async function createTauriPlatform(): Promise<HostPlatform> {
           async openAdminConsole() {
             await invoke("open_admin_window");
           },
+          // The same calls drive NetBird when that's this device's private
+          // network (src-tauri/src/netbird.rs reports in Tailscale's shape).
           async tailscaleStatus() {
-            return await invoke<TailscaleStatus>("tailscale_status");
+            return await invoke<TailscaleStatus>(`${vpnClient()}_status`);
           },
           async tailscaleUp() {
-            return await invoke<TailscaleActionResult>("tailscale_up");
+            return await invoke<TailscaleActionResult>(`${vpnClient()}_up`);
           },
           async tailscaleDown() {
-            return await invoke<TailscaleActionResult>("tailscale_down");
+            return await invoke<TailscaleActionResult>(`${vpnClient()}_down`);
+          },
+          async netbirdJoin(setupKey: string, managementUrl: string) {
+            return await invoke<TailscaleActionResult>("netbird_up", { setupKey, managementUrl });
+          },
+          async netbirdInstall() {
+            return await invoke<TailscaleActionResult>("netbird_install");
           },
         }),
     ...(ios
