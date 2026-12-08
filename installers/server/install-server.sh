@@ -153,6 +153,7 @@ if [ "$DRY_RUN" != "1" ]; then
   docker_preflight
   ok "Docker and Compose detected ($DC)"
 else
+  DC="${DC:-docker compose}"
   warn "Dry run — Docker will not be touched."
 fi
 
@@ -446,7 +447,54 @@ say "Server URL     : ${B}https://localhost:$VAULT_PORT${RST}"
 [ -n "$SMTP_HOST" ] && say "Email          : ${B}$SMTP_USER${RST} via $SMTP_HOST"
 [ -n "$NETBIRD_MANAGEMENT_URL" ] && say "NetBird        : ${B}$NETBIRD_MANAGEMENT_URL${RST}${NB_SERVER_KEY:+ (this server joins it; asks for sudo)}"
 
+# ---- summary (also shown by --dry-run, as a preview) ------------------------
+show_summary() {
+  LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"; LAN_IP="${LAN_IP:-<this-machine-ip>}"
+  # The fingerprint the app shows on first connect, so it can be checked here.
+  FP=""
+  if [ "$READY" = "1" ] && command -v openssl >/dev/null 2>&1; then
+    FP="$(openssl s_client -connect "localhost:$VAULT_PORT" </dev/null 2>/dev/null \
+      | openssl x509 -noout -fingerprint -sha256 2>/dev/null | sed 's/^[^=]*=//')"
+  fi
+  RELEASES="https://github.com/nomad9021/vault-finance/releases/latest"
+  hdr "${GRN}Your server is running.${RST} What to do next:"
+  say ""
+  say "${B}1. Install the app${RST} on your computer (Windows, Mac or Linux) or Android phone:"
+  say "     $RELEASES"
+  say "${B}2. Connect.${RST} Open the app and type this address:"
+  say "     ${B}https://$LAN_IP:$VAULT_PORT${RST}   (on this machine: https://localhost:$VAULT_PORT)"
+  if [ -n "$FP" ]; then
+    say "${B}3. Check the fingerprint.${RST} The app shows one the first time. It must match:"
+    say "     ${B}$FP${RST}"
+  else
+    say "${B}3. Check the fingerprint.${RST} The app shows one the first time; compare it with:"
+    say "     ${DIM}openssl s_client -connect localhost:$VAULT_PORT </dev/null | openssl x509 -noout -fingerprint -sha256${RST}"
+  fi
+  if [ -n "$OWNER_EMAIL" ]; then
+    say "${B}4. Sign in${RST} as $OWNER_EMAIL. A guided tour shows you around."
+  else
+    say "${B}4. Create your owner account${RST} when the app asks. A guided tour then shows you around."
+  fi
+  say "${B}5. Invite your family${RST} from Settings → Members.$([ -n "$SMTP_HOST" ] && echo " The server emails them the steps." || echo " Copy the invite message and send it yourself.")"
+  if [ -n "${NB_IP:-}" ]; then
+    say "     Away from home they use ${B}https://$NB_IP:$VAULT_PORT${RST}: their invite's connection code sets that up."
+  else
+    say "     ${DIM}Away from home: re-run this installer and set up NetBird (step 6), or use Tailscale.${RST}"
+  fi
+  say ""
+  say "${DIM}Data lives in $VAULT_DISK. Back it up: bash installers/server/backup-server.sh${RST}"
+  say "${DIM}Status: (cd docker && $DC ps)   Logs: (cd docker && $DC logs -f server)   Update: bash installers/server/update-server.sh${RST}"
+  say "${DIM}Full guide: docs/self-hosting.md${RST}"
+  if [ -f "$STORAGE_CONF" ]; then
+    say ""; say "${B}Your data is passphrase-locked.${RST} After this machine restarts, the server stays"
+    say "off until you run:  ${B}bash installers/server/vault-storage.sh unlock${RST}"
+  fi
+}
+
 if [ "$DRY_RUN" = "1" ]; then
+  READY=0
+  say ""; say "${DIM}Preview of the screen you get at the end:${RST}"
+  show_summary
   echo; ok "Dry run complete — nothing was changed."
   exit 0
 fi
@@ -554,44 +602,5 @@ if [ "$READY" = "1" ] && command -v systemctl >/dev/null 2>&1 \
     || warn "Couldn't set up in-app updates — run later: bash installers/server/enable-app-updates.sh"
 fi
 
-# ---- summary ----------------------------------------------------------------
-LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"; LAN_IP="${LAN_IP:-<this-machine-ip>}"
-# The fingerprint the app shows on first connect, so it can be checked here.
-FP=""
-if [ "$READY" = "1" ] && command -v openssl >/dev/null 2>&1; then
-  FP="$(openssl s_client -connect "localhost:$VAULT_PORT" </dev/null 2>/dev/null \
-    | openssl x509 -noout -fingerprint -sha256 2>/dev/null | sed 's/^[^=]*=//')"
-fi
-RELEASES="https://github.com/nomad9021/vault-finance/releases/latest"
-hdr "${GRN}Your server is running.${RST} What to do next:"
-say ""
-say "${B}1. Install the app${RST} on your computer (Windows, Mac or Linux) or Android phone:"
-say "     $RELEASES"
-say "${B}2. Connect.${RST} Open the app and type this address:"
-say "     ${B}https://$LAN_IP:$VAULT_PORT${RST}   (on this machine: https://localhost:$VAULT_PORT)"
-if [ -n "$FP" ]; then
-  say "${B}3. Check the fingerprint.${RST} The app shows one the first time. It must match:"
-  say "     ${B}$FP${RST}"
-else
-  say "${B}3. Check the fingerprint.${RST} The app shows one the first time; compare it with:"
-  say "     ${DIM}openssl s_client -connect localhost:$VAULT_PORT </dev/null | openssl x509 -noout -fingerprint -sha256${RST}"
-fi
-if [ -n "$OWNER_EMAIL" ]; then
-  say "${B}4. Sign in${RST} as $OWNER_EMAIL. A guided tour shows you around."
-else
-  say "${B}4. Create your owner account${RST} when the app asks. A guided tour then shows you around."
-fi
-say "${B}5. Invite your family${RST} from Settings → Members.$([ -n "$SMTP_HOST" ] && echo " The server emails them the steps." || echo " Copy the invite message and send it yourself.")"
-if [ -n "${NB_IP:-}" ]; then
-  say "     Away from home they use ${B}https://$NB_IP:$VAULT_PORT${RST}: their invite's connection code sets that up."
-else
-  say "     ${DIM}Away from home: re-run this installer and set up NetBird (step 6), or use Tailscale.${RST}"
-fi
-say ""
-say "${DIM}Data lives in $VAULT_DISK. Back it up: bash installers/server/backup-server.sh${RST}"
-say "${DIM}Status: (cd docker && $DC ps)   Logs: (cd docker && $DC logs -f server)   Update: bash installers/server/update-server.sh${RST}"
-say "${DIM}Full guide: docs/self-hosting.md${RST}"
-if [ -f "$STORAGE_CONF" ]; then
-  say ""; say "${B}Your data is passphrase-locked.${RST} After this machine restarts, the server stays"
-  say "off until you run:  ${B}bash installers/server/vault-storage.sh unlock${RST}"
-fi
+
+show_summary
