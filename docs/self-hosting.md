@@ -35,6 +35,10 @@ installer described next. Script: `installers/server/bootstrap.sh`.
 Clone the repo, then run the installer for your OS. It asks where to store
 your data, which port to use, whether to enable local AI, and (optionally)
 creates your owner account — then writes `docker/.env` and starts everything.
+The Linux installer also sets up email (Gmail app password or any SMTP server,
+checked by signing in once) and NetBird (paste an access token and it creates
+the groups, rule and keys), and ends with numbered next steps, including the
+certificate fingerprint the app will show.
 
 ```bash
 # Linux / macOS
