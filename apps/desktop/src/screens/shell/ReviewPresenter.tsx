@@ -29,10 +29,13 @@ import { useApp } from "../../state/store.js";
  */
 export function ReviewPresenter({
   initialPeriod,
+  initialStart,
   fullscreen: startFullscreen,
   onClose,
 }: {
   initialPeriod: ReviewPeriod;
+  /** First day of the period to open on (defaults to the current one). */
+  initialStart?: string | undefined;
   fullscreen: boolean;
   onClose: () => void;
 }) {
@@ -44,7 +47,9 @@ export function ReviewPresenter({
   const aiVisible = useApp((s) => s.aiVisible);
 
   const [period, setPeriod] = useState<ReviewPeriod>(initialPeriod);
-  const [start, setStart] = useState(() => periodStart(initialPeriod, new Date(), prefs.weekStartsOn));
+  const [start, setStart] = useState(
+    () => initialStart ?? periodStart(initialPeriod, new Date(), prefs.weekStartsOn),
+  );
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(prefs.autoAdvanceSeconds > 0);
   const [fullscreen, setFullscreen] = useState(false);
