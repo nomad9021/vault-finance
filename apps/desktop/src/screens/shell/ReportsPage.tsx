@@ -6,7 +6,8 @@ import {
   type YearlyReport,
 } from "@vault/shared";
 import { Button, Card, PieChart, Segmented, Spinner, Tag } from "@vault/ui";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { periodLabel } from "../../lib/reviewPrefs.js";
 import { useData } from "../../lib/useData.js";
 import { useApp } from "../../state/store.js";
 import type { Navigate } from "./AppShell.js";
@@ -184,6 +185,17 @@ function ReviewLauncher() {
   const defaultPeriod = useApp((s) => s.reviewPrefs.defaultPeriod);
   const startFullscreen = useApp((s) => s.reviewPrefs.startFullscreen);
   const [period, setPeriod] = useState<ReviewPeriod>(defaultPeriod);
+  // Last 24 months, newest first; monthly reviews open on last month by default.
+  const months = useMemo(() => {
+    const now = new Date();
+    return Array.from({ length: 24 }, (_, i) => {
+      const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1))
+        .toISOString()
+        .slice(0, 10);
+      return { start, label: i === 0 ? "This month" : i === 1 ? "Last month" : periodLabel("month", start) };
+    });
+  }, []);
+  const [month, setMonth] = useState(months[1]!.start);
   const [presenting, setPresenting] = useState<{ fullscreen: boolean } | null>(null);
   return (
     <Card kicker="Finance review" title={period === "week" ? "Weekly review" : "Monthly review"}>
@@ -201,6 +213,22 @@ function ReviewLauncher() {
           value={period}
           onChange={setPeriod}
         />
+        {period === "month" && (
+          <select
+            className="input"
+            aria-label="Month to review"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+            style={{ width: "auto" }}
+          >
+            {months.map((m) => (
+              <option key={m.start} value={m.start}>
+                {m.label}
+                {m.label.endsWith("month") ? ` (${periodLabel("month", m.start)})` : ""}
+              </option>
+            ))}
+          </select>
+        )}
         <div style={{ flex: 1 }} />
         <Button variant="secondary" icon="expand" onClick={() => setPresenting({ fullscreen: true })}>
           Full screen
@@ -212,6 +240,7 @@ function ReviewLauncher() {
       {presenting && (
         <ReviewPresenter
           initialPeriod={period}
+          initialStart={period === "month" ? month : undefined}
           fullscreen={presenting.fullscreen}
           onClose={() => setPresenting(null)}
         />
