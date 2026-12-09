@@ -13,6 +13,14 @@ export interface ConnectCode {
   netbird?: { managementUrl: string; setupKey: string };
 }
 
+// Runtime globals in every browser and Node 18+. This package compiles
+// without DOM or Node types, so describe just what's used here.
+declare const URL: new (url: string) => { protocol: string };
+declare const TextEncoder: new () => { encode(text: string): Uint8Array };
+declare const TextDecoder: new () => { decode(bytes: Uint8Array): string };
+declare function btoa(bin: string): string;
+declare function atob(b64: string): string;
+
 const PREFIX = "VAULT-";
 
 const isHttps = (u: unknown): u is string => {
@@ -34,7 +42,7 @@ function toBase64Url(text: string): string {
 
 function fromBase64Url(b64: string): string {
   const bin = atob(b64.replace(/-/g, "+").replace(/_/g, "/"));
-  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+  return new TextDecoder().decode(Uint8Array.from(bin, (c: string) => c.charCodeAt(0)));
 }
 
 export function encodeConnectCode(code: ConnectCode): string {
