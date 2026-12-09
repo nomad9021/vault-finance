@@ -84,6 +84,7 @@ export function GroupTabs({
       {pages.map((p) => (
         <button
           key={p.id}
+          data-tour={`nav-${p.id}`}
           className="tab"
           role="tab"
           aria-selected={p.id === page}

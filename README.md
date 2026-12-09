@@ -59,14 +59,72 @@
 
 <sub>Screenshots use made-up demo data.</sub>
 
-## Quick start
+## Self-host it in 10 minutes
 
-1. **Server:** on an always-on Linux machine, run
-   `curl -fsSL https://raw.githubusercontent.com/nomad9021/vault-finance/main/installers/server/bootstrap.sh | bash`
-   and answer a few questions ([details below](#1-install-the-server)).
-2. **Desktop app:** download it for Windows, macOS or Linux from the [latest release](https://github.com/nomad9021/vault-finance/releases/latest).
-3. **Connect:** enter your server's address, confirm its fingerprint once, and create the owner account.
-4. **iPhone (optional):** build it on a Mac with your Apple ID; see [docs/ios.md](docs/ios.md).
+You need an **always-on computer** for the server: an old PC, a mini-PC, a NAS
+or a virtual machine. **Ubuntu Server 24.04** is the easiest; Debian, Fedora
+and Arch work too. It needs 2 GB of RAM and a few GB of disk. Then:
+
+**1. Run one line on that computer.** Log in (at its keyboard, or with
+`ssh you@its-address` from your own computer) and paste:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nomad9021/vault-finance/main/installers/server/bootstrap.sh | bash
+```
+
+It installs everything it needs (git, Docker), then walks you through six
+questions. Press **Enter** to take the suggestion in `[brackets]`; nothing
+changes until you confirm at the end.
+
+| Step | What it asks | Not sure? |
+|---|---|---|
+| 1 | Where to keep your data, and whether to lock it with a passphrase | Enter, then **yes**. Write the passphrase down: there's no way back in without it. |
+| 2 | Which port to use | Enter (8443) |
+| 3 | AI assistant: none, Ollama or vLLM, on this machine or another one | **1 (no AI)** to start. **2 (Ollama)** works on any machine with 8 GB of RAM; **4 (vLLM)** is fastest with an NVIDIA graphics card. Already run Ollama, vLLM or LM Studio elsewhere? Pick 3 or 5 and type its address: the installer checks it and lists its models. |
+| 4 | Create the owner account now | **No**: the app asks when you first connect. |
+| 5 | Email, so the server can send invites | Optional. For Gmail, make an [app password](https://myaccount.google.com/apppasswords) first; the installer explains how and checks it works. |
+| 6 | NetBird, to use the app away from home | Optional. Make a free account at [app.netbird.io](https://app.netbird.io), create an access token (Team → Users → you → Create Token) and paste it: the installer does the rest. |
+
+When it finishes it prints your next steps, including the **address** to type
+into the app and the **fingerprint** the app should show.
+
+**2. Install the app** on your computer from the
+[latest release](https://github.com/nomad9021/vault-finance/releases/latest):
+`.msi` or `.exe` for Windows, `.dmg` for Mac, `.AppImage` or `.deb` for Linux,
+`android.apk` for an Android phone (allow installs from your browser when
+Android asks). The iPhone app is built on a Mac: see [docs/ios.md](docs/ios.md).
+
+**3. Connect.** Open the app and type the address the installer printed (like
+`https://192.168.1.50:8443`). The app shows the server's fingerprint once:
+check it matches the installer's, then confirm. Create your owner account.
+
+**4. Take the tour.** A guided tour starts on first sign-in: it dims the
+screen, highlights each feature in turn, and lets you set each one up as you go
+or skip it. Run it again any time from **Settings → Guided tour**.
+
+**5. Invite your family** from **Settings → Members**. If you set up email,
+they get the steps by email; otherwise copy the invite message and send it. With
+NetBird set up, the invite has a **connection code**: they paste it into the app
+and it connects them from anywhere.
+
+**Keep it safe:** back up with `bash ~/vault-finance/installers/server/backup-server.sh --install-timer`
+(an encrypted backup every night), and update from the app's **Settings → Updates**
+or with `bash ~/vault-finance/installers/server/update-server.sh`. To change any
+answer later, run the one line again: it remembers what you chose.
+
+<details>
+<summary><b>Something went wrong?</b></summary>
+
+| Problem | Fix |
+|---|---|
+| *Docker isn't running* / *can't talk to Docker* | The installer says what to run. Usually log out and back in, then run the one line again. |
+| The app can't reach the server | Check the server computer is on and both are on the same network. Run `cd ~/vault-finance/docker && docker compose ps`: every line should say *running* or *healthy*. |
+| The fingerprint doesn't match | Stop. Check you typed the right address. Don't trust it until it matches. |
+| After a restart the server is off | Your data is locked: run `bash ~/vault-finance/installers/server/vault-storage.sh unlock`. |
+| The email check fails | Gmail needs an app password with 2-Step Verification on, not your normal password. |
+| Anything else | `cd ~/vault-finance/docker && docker compose logs -f server`, and [docs/self-hosting.md](docs/self-hosting.md#11-troubleshooting). |
+
+</details>
 
 ---
 
@@ -170,14 +228,23 @@ It asks:
   passphrase; after a restart, run `bash installers/server/vault-storage.sh
   unlock` to start the server again.
 - **HTTPS port** (default `8443`).
-- **Database password** — press Enter for a strong random one.
-- **Local AI?** — default no; you can turn it on later in the app.
+- **AI assistant?** — none (default), Ollama or vLLM, bundled on this
+  machine or running on another computer (any OpenAI-compatible server
+  works: LM Studio, llama.cpp…). For another computer it checks the address
+  and lists the models; bundled vLLM needs an NVIDIA card and the NVIDIA
+  Container Toolkit. Switched on in the app automatically.
 - **Owner account?** — create your login now, or later from the desktop app's
   setup wizard.
+- **Email?** — Gmail (with an app password) or any SMTP provider, so the
+  server can email invites. It signs in once to check the password works.
+- **NetBird?** — for use away from home. Paste a NetBird access token and it
+  creates the groups, the port-only rule and the keys for you.
 
-Then it writes `docker/.env`, creates the data directories, runs
+The database password is generated for you. Then it writes `docker/.env`
+(passwords hidden in the review), creates the data directories, runs
 `docker compose up -d --build` (first build takes a few minutes), waits for the
-API, and prints the address to connect to. Run with `--dry-run` first if you
+API, and prints numbered next steps: the address to type into the app and the
+fingerprint it should show. Run with `--dry-run` first if you
 want to preview everything without touching Docker.
 
 If the installer stops at the Docker check, it tells you which problem it hit:
@@ -230,7 +297,11 @@ owner sees it and gets a plain-language fix if anything is wrong; other
 members just see the app icon while it starts, and a one-line explanation if
 something stops it opening. Opening the app also syncs your bank data. If your server is on Tailscale and
 Tailscale is off, the app can **turn it on for you** — from the connect
-screen, the system check, or **Settings → Tailscale**.
+screen, the system check, or **Settings → Tailscale**. NetBird works the same way,
+and the app can install it for you: with NetBird set up on the server (the
+installer offers it), every invite carries a **connection code** that the invited
+person pastes into the app to install NetBird, join and connect in one step. See
+[docs/self-hosting.md](docs/self-hosting.md#netbird-with-connection-codes-least-setup-for-invited-people).
 
 ### 4. Name your household and add family members
 

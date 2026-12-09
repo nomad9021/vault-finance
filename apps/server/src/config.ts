@@ -41,6 +41,14 @@ const EnvSchema = z.object({
   OLLAMA_HOST: z.string().default("ollama"),
   OLLAMA_PORT: z.coerce.number().int().default(11434),
   OLLAMA_MODEL: z.string().default("llama3.1:8b"),
+  // AI provider chosen in the server installer. Unset ⇒ the bundled Ollama
+  // above, off until the owner turns it on. local_openai = vLLM, LM Studio,
+  // llama.cpp or any OpenAI-compatible server (base URL ends in /v1).
+  AI_PROVIDER: z.enum(["ollama", "local_openai"]).optional().or(z.literal("").transform(() => undefined)),
+  AI_BASE_URL: z.string().url().optional().or(z.literal("").transform(() => undefined)),
+  AI_MODEL: z.string().optional(),
+  AI_API_KEY: z.string().optional(),
+  AI_ENABLED: z.enum(["true", "false"]).default("false"),
 
   // ── Separate AI server on Proxmox (optional) ──
   // With all four set, the assistant shows whether the AI server's VM is on
@@ -77,6 +85,13 @@ const EnvSchema = z.object({
   // Public base URL of this server, used to build links in emails
   // (e.g. https://smith.vault.example.com or https://192.168.1.10:8443).
   APP_PUBLIC_URL: z.string().optional(),
+  // ── NetBird (optional) ──
+  // When both are set, invites carry a connection code that lets the invited
+  // person's app install NetBird, join your network and connect in one step.
+  // Use a reusable setup key whose auto-group may only reach this server
+  // (port 8443), and set APP_PUBLIC_URL to the server's NetBird address.
+  NETBIRD_MANAGEMENT_URL: z.string().url().startsWith("https://").optional().or(z.literal("")),
+  NETBIRD_SETUP_KEY: z.string().regex(/^[A-Za-z0-9-]{8,100}$/).optional().or(z.literal("")),
   // Optional post-onboarding feedback survey; the welcome email links it when set.
   SURVEY_URL: z.string().optional(),
 
@@ -107,6 +122,15 @@ export interface AppConfig {
   corsOrigins: string[];
   accessTokenTtlSeconds: number;
   ollama: { host: string; port: number; model: string };
+  /** AI defaults from docker/.env; `fromEnv` ⇒ the installer chose them. */
+  ai: {
+    provider: "ollama" | "local_openai";
+    baseUrl: string;
+    model: string;
+    apiKey?: string;
+    enabled: boolean;
+    fromEnv: boolean;
+  };
   /** Proxmox VM running the separate AI server; undefined ⇒ power control off. */
   aiHost?: {
     proxmoxUrl: string;
@@ -122,6 +146,8 @@ export interface AppConfig {
   /** Shared semver for the version-compatibility check. */
   apiVersion: string;
   minClientVersion: string;
+  /** NetBird details handed to invited people (see NETBIRD_* above). */
+  netbird?: { managementUrl: string; setupKey: string };
   /** Outbound email. `host` undefined ⇒ mailer is a no-op. */
   mail: {
     host?: string;
@@ -179,6 +205,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       port: parsed.OLLAMA_PORT,
       model: parsed.OLLAMA_MODEL,
     },
+    ai: {
+      provider: parsed.AI_PROVIDER ?? "ollama",
+      baseUrl: (parsed.AI_BASE_URL ?? `http://${parsed.OLLAMA_HOST}:${parsed.OLLAMA_PORT}`).replace(/\/+$/, ""),
+      model: parsed.AI_MODEL || parsed.OLLAMA_MODEL,
+      ...(parsed.AI_API_KEY ? { apiKey: parsed.AI_API_KEY } : {}),
+      enabled: parsed.AI_ENABLED === "true",
+      fromEnv: Boolean(parsed.AI_PROVIDER),
+    },
     ...(parsed.AI_HOST_PROXMOX_URL && parsed.AI_HOST_PROXMOX_NODE && parsed.AI_HOST_VMID && parsed.AI_HOST_PROXMOX_TOKEN
       ? {
           aiHost: {
@@ -205,6 +239,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       ...(parsed.APP_PUBLIC_URL ? { appPublicUrl: parsed.APP_PUBLIC_URL.replace(/\/+$/, "") } : {}),
       ...(parsed.SURVEY_URL ? { surveyUrl: parsed.SURVEY_URL } : {}),
     },
+    ...(parsed.NETBIRD_MANAGEMENT_URL && parsed.NETBIRD_SETUP_KEY
+      ? { netbird: { managementUrl: parsed.NETBIRD_MANAGEMENT_URL.replace(/\/+$/, ""), setupKey: parsed.NETBIRD_SETUP_KEY } }
+      : {}),
     updates: {
       enabled: parsed.UPDATE_CHECK_ENABLED === "true",
       manifestUrl: parsed.UPDATE_MANIFEST_URL,

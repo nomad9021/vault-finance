@@ -29,6 +29,7 @@ import {
   ApiRequestError,
   passwordProblem,
   type PlaidEnv,
+  decodeConnectCode,
 } from "@vault/shared";
 import { THEMES, THEME_LABELS } from "@vault/design-tokens";
 import { Avatar, Button, Card, Dialog, Field, Segmented, Select, Spinner, Tabs, Tag } from "@vault/ui";
@@ -49,6 +50,7 @@ import { APP_VERSION, deviceKeySecret, useApp } from "../../state/store.js";
 import { StatusList } from "../StatusList.js";
 import { ApproveDialog, describeRequest } from "./DeviceApprovalPrompt.js";
 import { TailscaleControl } from "../TailscaleControl.js";
+import { startTour } from "./GuidedTour.js";
 
 type SettingsTab = "general" | "money" | "ai" | "security" | "connection" | "members" | "admin";
 
@@ -97,6 +99,7 @@ export function SettingsPage({ initialTab }: { initialTab?: string } = {}) {
           <ProfileSection />
           <HomeScreenSection />
           <AppearanceSection />
+          <TourSection />
           <ReviewSection />
           <HouseholdSection />
           <UpdatesSection />
@@ -954,6 +957,9 @@ function MembersSection() {
                       inviteUrl: link,
                       serverAddress: new URL(link).origin,
                       version: APP_VERSION,
+                      connectCode: decodeConnectCode(inviteResult.connectCode ?? "")?.netbird
+                        ? (inviteResult.connectCode ?? null)
+                        : null,
                     });
                     void navigator.clipboard.writeText(text).then(() => setCopied("message")).catch(() => {});
                   }}
@@ -2573,6 +2579,21 @@ function HomeScreenSection() {
         value={showSankey ? "show" : "hide"}
         onChange={(v) => void setShowSankey(v === "show")}
       />
+    </Card>
+  );
+}
+
+function TourSection() {
+  return (
+    <Card kicker="Help" title="Guided tour">
+      <p className="card-body">
+        A step-by-step walk through every part of the app, with the option to set each one up as you go.
+      </p>
+      <div>
+        <Button variant="secondary" onClick={startTour}>
+          Take the tour
+        </Button>
+      </div>
     </Card>
   );
 }

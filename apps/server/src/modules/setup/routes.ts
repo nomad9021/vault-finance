@@ -10,6 +10,7 @@ import { seedDefaultCategories } from "../../db/seed-categories.js";
 import { AppError } from "../../errors.js";
 import { META_KEYS } from "../../lib/app-meta.js";
 import { householdConfirmed } from "../../lib/email-templates.js";
+import { encryptSecret } from "../../secret-crypto.js";
 import type { AppConfig } from "../../config.js";
 
 /** Setup is complete exactly when an owner user exists — no separate flag to drift. */
@@ -49,15 +50,19 @@ export default async function setupRoutes(
         role: "owner",
       });
 
-      // AI is off by default — the owner configures a provider later in
-      // Settings. Seed a disabled row pointing at the bundled Ollama service.
-      await tx.insert(aiSettings).values({
-        id: true,
-        provider: "ollama",
-        model: opts.config.ollama.model,
-        baseUrl: `http://${opts.config.ollama.host}:${opts.config.ollama.port}`,
-        enabled: false,
-      });
+      // AI is off unless the server installer set it up (docker/.env AI_*).
+      // The row may already exist: applyInstallerAi writes it at boot.
+      await tx
+        .insert(aiSettings)
+        .values({
+          id: true,
+          provider: opts.config.ai.provider,
+          model: opts.config.ai.model,
+          baseUrl: opts.config.ai.baseUrl,
+          apiKey: encryptSecret(opts.config.ai.apiKey ?? null),
+          enabled: opts.config.ai.enabled,
+        })
+        .onConflictDoNothing();
 
       if (body.householdName) {
         await tx

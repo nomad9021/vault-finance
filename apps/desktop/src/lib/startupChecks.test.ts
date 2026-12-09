@@ -141,12 +141,20 @@ describe("runChecks", () => {
       asked = true;
       return ts();
     };
-    const out = await runChecks({ ...deps(f, "https://100.70.0.1:8443"), network: "netbird" }, () => {});
+    const out = await runChecks({ ...deps(f, "https://100.70.0.1:8443"), network: "zerotier" }, () => {});
     expect(asked).toBe(false);
     expect(out.checks.some((c) => c.id === "tailscale")).toBe(false);
     const server = out.checks.find((c) => c.id === "server");
-    expect(server?.hint).toContain("NetBird");
+    expect(server?.hint).toContain("ZeroTier");
     expect(server?.hint).not.toContain("Tailscale");
+  });
+
+  it("reads NetBird through its own client and labels the row NetBird", async () => {
+    const f = fakes({ tailscale: ts({ state: "NeedsLogin", ips: [] }), probe: { reachable: false, error: "operation timed out" } });
+    const out = await runChecks({ ...deps(f, "https://100.70.0.1:8443"), network: "netbird" }, () => {});
+    const row = out.checks.find((c) => c.id === "tailscale");
+    expect(row?.label).toBe("NetBird");
+    expect(row?.detail).toBe("NetBird needs you to sign in.");
   });
 
   it("labels the row Headscale, which uses the Tailscale client", async () => {

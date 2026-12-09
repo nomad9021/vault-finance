@@ -20,6 +20,7 @@ export function appDownloads(version: string): AppDownload[] {
     { label: "Mac (Intel)", url: file("x64.dmg") },
     { label: "Windows", url: file("x64-setup.exe") },
     { label: "Linux", url: file("amd64.AppImage") },
+    { label: "Android phone", url: file("android.apk") },
   ];
 }
 
@@ -32,14 +33,17 @@ export function inviteMessage(input: {
   inviteUrl: string;
   serverAddress: string;
   version: string;
+  /** NetBird connection code (connectCode.ts); changes steps 2 and 3. */
+  connectCode?: string | null;
 }): string {
+  const code = input.connectCode ?? null;
   const downloads = appDownloads(input.version)
     .map((d) => `   ${d.label}: ${d.url}`)
     .join("\n");
   return [
     `${input.inviterName} invited you to Vault Finance.`,
     "",
-    "1. Install the app for your computer:",
+    "1. Install the app for your computer or Android phone:",
     downloads,
     `   (All downloads: ${RELEASES_PAGE_URL})`,
     "",
@@ -48,11 +52,26 @@ export function inviteMessage(input: {
     "   your Mac will say it can't check the app. Click Done, then open System Settings > Privacy & Security,",
     "   scroll down, click Open Anyway next to Vault Finance, and confirm. After that it opens normally.",
     "",
-    "2. Open this link to choose your password. It works once and lasts 7 days:",
-    `   ${input.inviteUrl}`,
-    "",
-    `3. Open Vault Finance, connect to ${input.serverAddress}, and sign in.`,
-    "",
-    `You need to be on our home Wi-Fi or VPN for the link and the app to reach the server. Your browser and the app may warn about the server's certificate the first time; that's expected.`,
+    ...(code
+      ? [
+          "2. Open Vault Finance and paste this connection code into the server address box. The app sets up",
+          "   the secure connection for you (approve the one administrator prompt). Keep the code to yourself:",
+          `   ${code}`,
+          "",
+          "3. Then open this link to choose your password. It works once and lasts 7 days:",
+          `   ${input.inviteUrl}`,
+          "",
+          "   Sign in to the app with your email and that password.",
+          "",
+          "The app and your browser may warn about the server's certificate the first time; that's expected.",
+        ]
+      : [
+          "2. Open this link to choose your password. It works once and lasts 7 days:",
+          `   ${input.inviteUrl}`,
+          "",
+          `3. Open Vault Finance, connect to ${input.serverAddress}, and sign in.`,
+          "",
+          `You need to be on our home Wi-Fi or VPN for the link and the app to reach the server. Your browser and the app may warn about the server's certificate the first time; that's expected.`,
+        ]),
   ].join("\n");
 }

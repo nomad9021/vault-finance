@@ -116,6 +116,12 @@ export interface HostPlatform {
   tailscaleStatus?(): Promise<TailscaleStatus>;
   tailscaleUp?(): Promise<TailscaleActionResult>;
   tailscaleDown?(): Promise<TailscaleActionResult>;
+  /** Join NetBird with a setup key from an invite (desktop only). */
+  netbirdJoin?(setupKey: string, managementUrl: string): Promise<TailscaleActionResult>;
+  /** Android: open the NetBird app (or its Play Store page) to join there. */
+  netbirdHandoff?(): Promise<void>;
+  /** Download and run NetBird's official installer with an admin prompt. */
+  netbirdInstall?(): Promise<TailscaleActionResult>;
   /**
    * Call `onLock` when the computer locks its screen or goes to sleep (Tauri:
    * lockwatch.rs). Returns an unsubscribe function. Undefined where the host

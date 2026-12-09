@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../state/store.js";
 import { TAILSCALE_DOWNLOAD_URL, type CheckAction } from "./startupChecks.js";
+import { vpnClient } from "./privateNetwork.js";
 
 /** How `runCheckAction` reports back to whoever drew the button. */
 export interface CheckActionHooks {
@@ -53,8 +54,15 @@ export async function runCheckAction(action: CheckAction, hooks: CheckActionHook
         break;
       }
       case "tailscale-install":
-        await app.platform.openExternal?.(TAILSCALE_DOWNLOAD_URL);
-        setMessage("Install Tailscale, sign in, then press Try again.");
+        if (vpnClient() === "netbird" && app.platform.netbirdInstall) {
+          setMessage("Installing NetBird. Approve the administrator prompt when it appears…");
+          const r = await app.platform.netbirdInstall();
+          setMessage(r.ok ? "NetBird is installed. Join with your setup key in Settings, then press Try again." : (r.message ?? "Installing NetBird didn't work."));
+          await app.refreshTailscale();
+        } else {
+          await app.platform.openExternal?.(TAILSCALE_DOWNLOAD_URL);
+          setMessage("Install Tailscale, sign in, then press Try again.");
+        }
         break;
       case "change-server":
         await app.changeServer();

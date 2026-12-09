@@ -15,6 +15,7 @@ import type {
   TailscaleStatus,
 } from "./types.js";
 import { followKeyboard, suppressProgrammaticKeyboard } from "./iosKeyboard.js";
+import { vpnClient } from "../lib/privateNetwork.js";
 
 interface RustHttpResponse {
   status: number;
@@ -32,17 +33,22 @@ let pendingUpdate: Update | null = null;
  * to the OS keychain via the Rust `keyring` commands; small values to a
  * tauri-plugin-store file.
  */
+const NETBIRD_ANDROID_URL = "https://play.google.com/store/apps/details?id=io.netbird.client";
+
 export async function createTauriPlatform(): Promise<HostPlatform> {
   const store = new LazyStore("settings.json");
   const os = osPlatform();
   const ios = os === "ios";
+  const android = os === "android";
+  // Phones: one window, no in-app updater, no driving other apps' VPNs.
+  const mobile = ios || android;
 
   // iOS: is the app in front? Leaving it (swipe up, app switcher, Control
   // Centre) makes it inactive before anything else happens, and iOS refuses
   // Face ID until it's active again, so the lock screen waits on this.
   let active = true;
   let waiters: Array<() => void> = [];
-  if (ios) {
+  if (mobile) {
     const setActive = (v: boolean) => {
       active = v;
       if (v) {
@@ -68,9 +74,9 @@ export async function createTauriPlatform(): Promise<HostPlatform> {
     followKeyboard();
   }
   const platformName: ApiPlatform =
-    os === "windows" ? "windows" : os === "macos" ? "macos" : ios ? "ios" : "linux";
+    os === "windows" ? "windows" : os === "macos" ? "macos" : ios ? "ios" : android ? "android" : "linux";
   // Best-effort: a device name is a nicety, not a reason to fail boot.
-  let deviceName = ios ? "iPhone" : `${platformName} desktop`;
+  let deviceName = ios ? "iPhone" : android ? "Android phone" : `${platformName} desktop`;
   try {
     deviceName = (await hostname()) ?? deviceName;
   } catch (err) {
@@ -152,7 +158,7 @@ export async function createTauriPlatform(): Promise<HostPlatform> {
 
     async checkForUpdate() {
       // iOS has no in-app updater: a new build is installed onto the phone.
-      if (ios) return null;
+      if (mobile) return null;
       pendingUpdate = await check();
       return pendingUpdate ? { version: pendingUpdate.version } : null;
     },
@@ -178,23 +184,40 @@ export async function createTauriPlatform(): Promise<HostPlatform> {
 
     // Desktop only. iOS has one window, and the Tailscale app there can't be
     // driven by other apps — the phone just needs it switched on.
-    ...(ios
+    ...(android
+      ? {
+          // Android apps can't drive another app's VPN: hand over to the
+          // NetBird app (Play Store page when it isn't installed).
+          async netbirdHandoff() {
+            await invoke("open_external", { url: NETBIRD_ANDROID_URL });
+          },
+        }
+      : {}),
+    ...(mobile
       ? {}
       : {
           async openAdminConsole() {
             await invoke("open_admin_window");
           },
+          // The same calls drive NetBird when that's this device's private
+          // network (src-tauri/src/netbird.rs reports in Tailscale's shape).
           async tailscaleStatus() {
-            return await invoke<TailscaleStatus>("tailscale_status");
+            return await invoke<TailscaleStatus>(`${vpnClient()}_status`);
           },
           async tailscaleUp() {
-            return await invoke<TailscaleActionResult>("tailscale_up");
+            return await invoke<TailscaleActionResult>(`${vpnClient()}_up`);
           },
           async tailscaleDown() {
-            return await invoke<TailscaleActionResult>("tailscale_down");
+            return await invoke<TailscaleActionResult>(`${vpnClient()}_down`);
+          },
+          async netbirdJoin(setupKey: string, managementUrl: string) {
+            return await invoke<TailscaleActionResult>("netbird_up", { setupKey, managementUrl });
+          },
+          async netbirdInstall() {
+            return await invoke<TailscaleActionResult>("netbird_install");
           },
         }),
-    ...(ios
+    ...(mobile
       ? {
           isActive: () => active,
           whenActive: () => (active ? Promise.resolve() : new Promise<void>((r) => waiters.push(r))),
@@ -212,16 +235,16 @@ export async function createTauriPlatform(): Promise<HostPlatform> {
       const onHidden = () => {
         if (document.visibilityState === "hidden") onLock("away");
       };
-      if (ios) document.addEventListener("visibilitychange", onHidden);
+      if (mobile) document.addEventListener("visibilitychange", onHidden);
       return () => {
         cancelled = true;
         stop?.();
-        if (ios) document.removeEventListener("visibilitychange", onHidden);
+        if (mobile) document.removeEventListener("visibilitychange", onHidden);
       };
     },
     async setFullscreen(on) {
-      // The iOS app is always full screen.
-      if (ios) return;
+      // The phone apps are always full screen.
+      if (mobile) return;
       await getCurrentWindow().setFullscreen(on);
     },
     async openExternal(url) {

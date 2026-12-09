@@ -58,7 +58,7 @@ export const deviceSessions = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     deviceName: text("device_name").notNull(),
     platform: text("platform", {
-      enum: ["windows", "macos", "linux", "ios"],
+      enum: ["windows", "macos", "linux", "ios", "android"],
     }).notNull(),
     refreshTokenHash: text("refresh_token_hash").notNull(),
     ipAddress: inet("ip_address"),
@@ -89,7 +89,7 @@ export const deviceKeys = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     deviceName: text("device_name").notNull(),
     platform: text("platform", {
-      enum: ["windows", "macos", "linux", "ios"],
+      enum: ["windows", "macos", "linux", "ios", "android"],
     }).notNull(),
     secretHash: text("secret_hash").notNull(),
     /** Null only for keys enrolled before binding; bound on their next use. */
@@ -116,7 +116,7 @@ export const trustedDevices = pgTable(
     deviceId: uuid("device_id").notNull(),
     secretHash: text("secret_hash").notNull(),
     deviceName: text("device_name").notNull(),
-    platform: text("platform", { enum: ["windows", "macos", "linux", "ios"] }).notNull(),
+    platform: text("platform", { enum: ["windows", "macos", "linux", "ios", "android"] }).notNull(),
     status: text("status", { enum: ["pending", "approved", "denied"] }).notNull(),
     /** 6-digit number-matching code while pending. */
     approvalCode: text("approval_code"),

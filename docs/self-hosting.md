@@ -35,6 +35,10 @@ installer described next. Script: `installers/server/bootstrap.sh`.
 Clone the repo, then run the installer for your OS. It asks where to store
 your data, which port to use, whether to enable local AI, and (optionally)
 creates your owner account — then writes `docker/.env` and starts everything.
+The Linux installer also sets up email (Gmail app password or any SMTP server,
+checked by signing in once) and NetBird (paste an access token and it creates
+the groups, rule and keys), and ends with numbered next steps, including the
+certificate fingerprint the app will show.
 
 ```bash
 # Linux / macOS
@@ -109,13 +113,34 @@ you reach the machine:
 | Tailscale / VPN | `https://<tailscale-ip-or-magicdns-name>:8443` |
 | Reverse proxy with real TLS | whatever hostname the proxy serves |
 
-**Other private networks work too.** Headscale, NetBird, Twingate, ZeroTier,
+**Other private networks work too.** Headscale, Twingate, ZeroTier,
 WireGuard or any similar VPN only needs to make the server reachable: enter the
 server's address on that network when you connect, and choose your network under
-**Settings → Connection → Private network**. The app reads and switches only the
-Tailscale client (which Headscale also uses); turn any other VPN on from its own
-app. A VPN being off never blocks the app as long as the server answers, so
-leaving it off at home is fine.
+**Settings → Connection → Private network**. The app reads and switches the
+Tailscale client (which Headscale also uses) and the NetBird client; turn any
+other VPN on from its own app. A VPN being off never blocks the app as long as
+the server answers, so leaving it off at home is fine.
+
+### NetBird with connection codes (least setup for invited people)
+
+With NetBird, people you invite don't need a NetBird account or any VPN setup:
+
+1. Use NetBird's hosted service or [self-host it](https://docs.netbird.io/selfhosted/selfhosted-quickstart)
+   (needs a domain and ports 443/tcp + 3478/udp reachable).
+2. In the NetBird dashboard create two groups, `vault` (the server) and
+   `vault-users` (people), and one policy: `vault-users → vault`, TCP 8443 only.
+3. Create a **one-off** setup key with auto-group `vault` (for the server) and a
+   **reusable** one with auto-group `vault-users` (shared in invites).
+4. Run the installer and answer **yes** at *Reach it away from home with NetBird*.
+   It installs NetBird on the server, joins it, and sets `APP_PUBLIC_URL`,
+   `NETBIRD_MANAGEMENT_URL` and `NETBIRD_SETUP_KEY` in `docker/.env`.
+
+Every invite then includes a `VAULT-…` **connection code**. The invited person
+pastes it into the app's server address box: on Windows, macOS and Linux the app
+installs NetBird (one administrator prompt), joins with the key, and connects.
+Anyone holding the code can join the `vault-users` group, which can only reach
+the server's port; rotate the reusable key in the NetBird dashboard if a code
+leaks, and update `NETBIRD_SETUP_KEY`.
 
 **Home and away:** add the server's other address under **Settings → Connection →
 Second address**. The app uses whichever address answers and moves between them
@@ -203,6 +228,23 @@ with a temporary password. Members can use every feature but can't manage other
 members or change server-level settings.
 
 ## 7. AI setup (optional)
+
+**Easiest: let the installer do it.** Its AI step offers Ollama or vLLM,
+bundled on the Vault machine or on another computer, and writes the choice to
+`docker/.env`:
+
+| `.env` | Meaning |
+|---|---|
+| `AI_PROVIDER` | `ollama`, or `local_openai` for vLLM / LM Studio / llama.cpp / any OpenAI-compatible server |
+| `AI_BASE_URL` | `http://ollama:11434` (bundled), `http://vllm:8000/v1` (bundled vLLM), or another machine's address (OpenAI-compatible ones end in `/v1`) |
+| `AI_MODEL` | the model name the server knows it by |
+| `AI_API_KEY` | only if that server was started with a key |
+| `AI_ENABLED` | `true` to switch the assistant on |
+| `COMPOSE_PROFILES=vllm`, `VLLM_MODEL`, `HF_TOKEN` | run the bundled vLLM container (NVIDIA GPU + NVIDIA Container Toolkit) |
+
+The server applies these when it's first set up and again whenever they
+change, so re-running the installer switches the provider. Between changes,
+whatever the owner picks in **Settings → AI** stays.
 
 **The AI assistant is off by default.** The app is fully usable without it —
 there's no assistant UI at all until you turn it on. To enable it, open

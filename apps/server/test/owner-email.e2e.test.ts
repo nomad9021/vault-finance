@@ -5,6 +5,7 @@ import EmbeddedPostgres from "embedded-postgres";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildTestApp as buildApp } from "./helpers/test-app.js";
+import { decodeConnectCode } from "@vault/shared";
 import { loadConfig } from "../src/config.js";
 
 // Stand in for the mail provider; everything up to the network call is real.
@@ -211,6 +212,8 @@ describe("owner email invitations", () => {
     expect(res.statusCode).toBe(201);
     expect(res.json()).toMatchObject({ emailed: false, sentFrom: null, emailProblem: null });
     expect(smtp.mails).toHaveLength(0);
+    // No NetBird configured: the code carries just the server address.
+    expect(decodeConnectCode(res.json().connectCode)).toEqual({ server: "https://192.168.1.10:8443" });
 
     const token = new URL(res.json().inviteUrl).searchParams.get("token")!;
     const preview = await app.inject({

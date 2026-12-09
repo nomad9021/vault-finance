@@ -270,7 +270,7 @@ pub fn open_external(
     }
     // iOS apps can't start other programs; the opener plugin hands the link
     // to Safari.
-    #[cfg(target_os = "ios")]
+    #[cfg(any(target_os = "ios", target_os = "android"))]
     let result = {
         use tauri_plugin_opener::OpenerExt;
         app.opener().open_url(&url, None::<&str>)
@@ -286,7 +286,7 @@ pub fn open_external(
             .creation_flags(0x0800_0000)
             .spawn()
     };
-    #[cfg(all(unix, not(any(target_os = "macos", target_os = "ios"))))]
+    #[cfg(target_os = "linux")]
     let result = std::process::Command::new("xdg-open").arg(&url).spawn();
     result
         .map(|_| ())
@@ -374,4 +374,37 @@ pub fn delete_secret(key: String) -> Result<(), CommandError> {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
         Err(e) => Err(e.into()),
     }
+}
+
+// ── NetBird (src/netbird.rs), same pattern as Tailscale above. ──
+
+#[tauri::command]
+pub async fn netbird_status() -> Result<crate::tailscale::TailscaleStatus, CommandError> {
+    tauri::async_runtime::spawn_blocking(crate::netbird::status)
+        .await
+        .map_err(|e| CommandError::Other(e.to_string()))
+}
+
+/// Join with an optional setup key and NetBird server address; both come from
+/// the user's invite and are passed straight to the NetBird CLI, never stored.
+#[tauri::command]
+pub async fn netbird_up(
+    setup_key: Option<String>,
+    management_url: Option<String>,
+) -> Result<crate::tailscale::TailscaleActionResult, CommandError> {
+    tauri::async_runtime::spawn_blocking(move || crate::netbird::up(setup_key, management_url))
+        .await
+        .map_err(|e| CommandError::Other(e.to_string()))
+}
+
+#[tauri::command]
+pub async fn netbird_down() -> Result<crate::tailscale::TailscaleActionResult, CommandError> {
+    tauri::async_runtime::spawn_blocking(crate::netbird::down)
+        .await
+        .map_err(|e| CommandError::Other(e.to_string()))
+}
+
+#[tauri::command]
+pub async fn netbird_install() -> Result<crate::tailscale::TailscaleActionResult, CommandError> {
+    Ok(crate::netbird::install().await)
 }

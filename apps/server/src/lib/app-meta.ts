@@ -7,6 +7,8 @@ export const META_KEYS = {
   householdName: "household_name",
   /** Guilt-free spending: which categories belong to whom (guiltFree/routes.ts). */
   guiltFree: "guilt_free",
+  /** Fingerprint of the AI settings last applied from docker/.env (ai/installer-defaults.ts). */
+  installerAi: "installer_ai",
 } as const;
 
 export async function readMeta(db: Db, key: string): Promise<string | null> {

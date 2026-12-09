@@ -1,6 +1,7 @@
 mod biometric;
 mod commands;
 mod lockwatch;
+mod netbird;
 mod tailscale;
 mod tls;
 
@@ -35,6 +36,12 @@ pub fn run() {
             .plugin(tauri_plugin_biometric::init())
             .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build());
     }
+    // Android: outside links and the NetBird app handoff open through the
+    // system, the same way.
+    #[cfg(target_os = "android")]
+    {
+        builder = builder.plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build());
+    }
     builder
         .invoke_handler(tauri::generate_handler![
             commands::http_request,
@@ -48,6 +55,10 @@ pub fn run() {
             commands::tailscale_status,
             commands::tailscale_up,
             commands::tailscale_down,
+            commands::netbird_status,
+            commands::netbird_up,
+            commands::netbird_down,
+            commands::netbird_install,
             commands::open_external,
             commands::external_updater_available,
             commands::run_external_updater,

@@ -2,6 +2,7 @@ import {
   AcceptInviteRequest,
   ConnectEmailRequest,
   CreateMemberRequest,
+  encodeConnectCode,
   type EmailConnectionStatus,
   InviteMemberRequest,
   type InviteMemberResponse,
@@ -137,6 +138,12 @@ export default async function memberRoutes(
 
     const inviterName = inviter?.displayName ?? "A household owner";
     const url = inviteUrl(token, body.serverUrl);
+    const connectCode = url
+      ? encodeConnectCode({
+          server: new URL(url).origin,
+          ...(opts.config.netbird ? { netbird: opts.config.netbird } : {}),
+        })
+      : null;
     const canEmail = app.mailer.enabled || (await emailStatus()).connected;
     let emailed = false;
     let sentFrom: string | null = null;
@@ -156,7 +163,7 @@ export default async function memberRoutes(
         sentFrom = await deliver(
           {
             to: body.email.trim().toLowerCase(),
-            ...memberInvite({ inviterName, inviteUrl: url, expiresAt, version: opts.config.apiVersion }),
+            ...memberInvite({ inviterName, inviteUrl: url, expiresAt, version: opts.config.apiVersion, connectCode: opts.config.netbird ? connectCode : null }),
           },
           inviterName,
         );
@@ -173,6 +180,7 @@ export default async function memberRoutes(
       emailed,
       sentFrom,
       emailProblem,
+      connectCode,
     };
     return reply.status(201).send(response);
   });
