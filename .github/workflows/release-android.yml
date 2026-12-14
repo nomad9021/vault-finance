@@ -42,7 +42,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         if: env.HAS_KEYSTORE == 'true'
         with:
           # The default also asks for the retired "tools" package, which fails.
