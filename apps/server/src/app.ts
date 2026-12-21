@@ -13,6 +13,7 @@ import securityHeadersPlugin from "./plugins/security-headers.js";
 import versionGatePlugin from "./plugins/version-gate.js";
 import accountRoutes from "./modules/accounts/routes.js";
 import aiRoutes from "./modules/ai/routes.js";
+import apiTokenRoutes from "./modules/apiTokens/routes.js";
 import authRoutes from "./modules/auth/routes.js";
 import bankRoutes from "./modules/bank/routes.js";
 import { startBankAutoSync } from "./modules/bank/scheduler.js";
@@ -157,6 +158,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
       await api.register(updateRoutes, { config: opts.config });
       await api.register(authRoutes);
       await api.register(deviceRoutes);
+      await api.register(apiTokenRoutes);
       await api.register(memberRoutes, { config: opts.config });
       await api.register(householdRoutes);
       await api.register(accountRoutes);
