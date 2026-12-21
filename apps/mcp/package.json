@@ -22,7 +22,7 @@
   "devDependencies": {
     "@modelcontextprotocol/client": "^2",
     "@types/node": "^22",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "5.9.3"
   }
 }
