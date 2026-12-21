@@ -7,6 +7,8 @@
 name: full-build
 
 on:
+  push:
+    branches: [claude/full-build-check]
   workflow_dispatch:
     inputs:
       platforms:
