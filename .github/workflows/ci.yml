@@ -1,13 +1,20 @@
-# CI: typecheck + tests for every workspace package, plus a cargo check of
-# the Tauri shell. The server e2e suite runs against a real embedded Postgres
+# CI, the light tier: typecheck + tests for every workspace package, plus a
+# Linux cargo check of the Tauri shell, on every push to every branch.
+# The heavy tier (Docker images, Windows/macOS, real installers) only runs when
+# you start it: Actions → full-build. Run that before merging dev into main.
+# The server e2e suite runs against a real embedded Postgres
 # (no service containers needed) and includes the client-version-compatibility
 # fixture (426 CLIENT_VERSION_TOO_OLD) required by the M6 roadmap.
 name: ci
 
 on:
   push:
-    branches: [main]
+    # Dependabot branches are tested through their pull request instead.
+    branches-ignore: ["dependabot/**"]
   pull_request:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -15,7 +22,13 @@ concurrency:
 
 jobs:
   node:
-    runs-on: ubuntu-latest
+    # A push already tested this repo's own branches, so pull requests only run
+    # for forks and Dependabot. LINUX_RUNNER is an optional repository variable
+    # naming a self-hosted runner label; pull requests never use it. Only set it
+    # while the repository is private.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')
+    runs-on: ${{ github.event_name == 'push' && vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
@@ -45,17 +58,14 @@ jobs:
         run: pnpm --filter @vault/control --filter @vault/shared --filter @vault/ui --filter @vault/desktop test
 
   rust:
-    # All three desktop OSes: biometric sign-in (src/biometric.rs) is a
-    # different native API on each, so a Linux-only check would miss two.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # Linux only. Biometric sign-in (src/biometric.rs) is a different native API
+    # on each OS, so full-build is what catches Windows and macOS breakage.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')
+    runs-on: ${{ github.event_name == 'push' && vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - name: Tauri Linux prerequisites
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
@@ -68,7 +78,9 @@ jobs:
 
   rust-ui:
     # The Leptos pages and the pure logic they share (docs/rust-port.md).
-    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')
+    runs-on: ${{ github.event_name == 'push' && vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -81,10 +93,3 @@ jobs:
       - run: cargo fmt --manifest-path crates/Cargo.toml --all --check
       - run: cargo test --manifest-path crates/Cargo.toml -p vault-core
       - run: cargo clippy --manifest-path crates/Cargo.toml -p vault-ui --target wasm32-unknown-unknown -- -D warnings
-
-  docker:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Build server image
-        run: docker build -f docker/Dockerfile.server .

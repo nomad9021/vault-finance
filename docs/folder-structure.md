@@ -81,7 +81,8 @@ personal-finance-ai/
 │
 ├── .github/
 │   └── workflows/
-│       ├── ci.yml                 # lint, typecheck, test on every push/PR
+│       ├── ci.yml                 # typecheck + tests on every push
+│       ├── full-build.yml         # manual: images + installers, all OSes
 │       └── release-desktop.yml    # builds Windows/macOS/Linux artifacts on tag push
 │
 ├── turbo.json
