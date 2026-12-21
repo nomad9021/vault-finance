@@ -11,6 +11,8 @@ import postgres from "postgres";
 import * as schema from "./db/schema.js";
 import type { Db } from "./plugins/db.js";
 import * as devices from "./modules/devices/service.js";
+import * as apiTokens from "./modules/apiTokens/service.js";
+import { eq } from "drizzle-orm";
 import { otherConnections, rotateDataKey, rotateJwtSecret, signOutEveryone } from "./rotate.js";
 
 const HELP = `Vault Finance server console — device approval
@@ -25,6 +27,13 @@ const HELP = `Vault Finance server console — device approval
   vault methods                    show which approval methods are allowed
   vault methods device=on|off console=on|off
                                    change them (at least one stays on)
+
+API tokens (for the Claude MCP server and other local tools):
+  vault api-tokens                 live tokens
+  vault api-token create <name> [--read-only] [--days N]
+                                   new owner token (organize scope unless
+                                   --read-only; default 180 days). Shown once.
+  vault api-token revoke <id>      revoke one
 
 Rotating secrets (when one is, or may have been, exposed):
   vault sign-out-everyone          end every sign-in and delete biometric keys
@@ -134,6 +143,38 @@ async function run(db: Db, args: string[]): Promise<number> {
         console.log(`Set VAULT_DATA_KEY to this new value before starting the server:\n  ${r.newKeyForEnv}`);
       }
       return 0;
+    }
+    case "api-tokens": {
+      const list = await apiTokens.listTokens(db, null);
+      if (list.length === 0) console.log("No API tokens.");
+      for (const t of list) {
+        console.log(`${t.id}  ${t.name} (${t.scope}) · expires ${when(t.expiresAt)} · last used ${when(t.lastUsedAt)}`);
+      }
+      return 0;
+    }
+    case "api-token": {
+      const rest = args.slice(2);
+      if (arg === "revoke" && rest[0]) {
+        const ok = await apiTokens.revokeToken(db, null, rest[0]);
+        console.log(ok ? "Revoked." : "No live token with that id.");
+        return ok ? 0 : 1;
+      }
+      if (arg === "create" && rest[0] && !rest[0].startsWith("--")) {
+        const owner = await db.query.users.findFirst({ where: eq(schema.users.role, "owner") });
+        if (!owner) {
+          console.error("No owner account yet — finish setup first.");
+          return 1;
+        }
+        const daysAt = rest.indexOf("--days");
+        const { token, info } = await apiTokens.createToken(db, owner.id, {
+          name: rest[0],
+          scope: rest.includes("--read-only") ? "read" : "organize",
+          ...(daysAt > 0 ? { ttlDays: Number(rest[daysAt + 1]) || undefined } : {}),
+        });
+        console.log(`${info.name} (${info.scope}), expires ${when(info.expiresAt)}\n\n${token}\n\nStore it now: it isn't shown again.`);
+        return 0;
+      }
+      break;
     }
   }
   console.log(HELP);

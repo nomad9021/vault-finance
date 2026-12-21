@@ -3,11 +3,14 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
 import { SignJWT, jwtVerify } from "jose";
 import { forbidden, sessionRevoked, tokenExpired, tokenInvalid } from "../errors.js";
+import { TOKEN_PREFIX, scopeAllows, verifyToken } from "../modules/apiTokens/service.js";
 
 export interface AuthContext {
   userId: string;
   deviceSessionId: string;
   role: "owner" | "member";
+  /** Set when the request used an API token instead of a device session. */
+  apiTokenId?: string;
 }
 
 declare module "fastify" {
@@ -42,6 +45,20 @@ export default fp(
     app.decorate("requireAuth", async (request: FastifyRequest) => {
       const header = request.headers.authorization;
       if (!header?.startsWith("Bearer ")) throw tokenInvalid();
+
+      // API tokens (local tools such as the Claude MCP server): scoped to an
+      // explicit list of routes, so they can't reach sign-in, devices,
+      // members, bank links or settings even though they act as the owner.
+      const bearer = header.slice("Bearer ".length);
+      if (bearer.startsWith(TOKEN_PREFIX)) {
+        const token = await verifyToken(app.db, bearer);
+        if (!token) throw tokenInvalid();
+        if (!scopeAllows(token.scope, request.method, request.routeOptions.url)) {
+          throw forbidden("This API token can't do that.");
+        }
+        request.auth = { userId: token.userId, deviceSessionId: "", role: token.role, apiTokenId: token.id };
+        return;
+      }
 
       let payload;
       try {
